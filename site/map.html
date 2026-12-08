@@ -73,9 +73,9 @@ const PARCEL=[[-121.9695,47.35986],[-121.97089,47.35986],[-121.97123,47.35971],[
 const BASIN=[[-122.01101, 47.3598], [-122.00219, 47.35645], [-121.99546, 47.35734], [-121.99183, 47.35735], [-121.9834, 47.35312], [-121.97471, 47.3511], [-121.97108, 47.34943], [-121.96615, 47.34652], [-121.97946, 47.33749], [-121.9775, 47.33104], [-121.9832, 47.32944], [-121.97668, 47.31752], [-121.96086, 47.3118], [-121.94703, 47.32357], [-121.93279, 47.32704], [-121.90821, 47.33759], [-121.90566, 47.35102], [-121.89961, 47.3649], [-121.9271, 47.37423], [-121.95134, 47.37843], [-121.9582, 47.37471], [-121.96232, 47.36835], [-121.96724, 47.36754], [-121.97851, 47.36673], [-121.98734, 47.37105], [-121.99057, 47.37069], [-122.00378, 47.36652], [-122.00934, 47.36324], [-122.01101, 47.3598]];
 const ll=c=>c.map(p=>[p[1],p[0]]);
 const GAUGES=[
-  {id:'usgs',short:'USGS gauge 12118400',name:'USGS 12118400 Rock Creek at Hwy 516',kind:'Flow and rain gauge (USGS)',lat:47.36232,lon:-122.01095,color:'#0a5c4f',
+  {id:'usgs',dir:'left',short:'USGS gauge 12118400',name:'USGS 12118400 Rock Creek at Hwy 516',kind:'Flow and rain gauge (USGS)',lat:47.36232,lon:-122.01095,color:'#0a5c4f',
    html:'Streamflow since 1956, rainfall since 2003.<br>Elevation about 560 ft; drainage area 11.2 sq mi.<br><a href="./">Flow and rainfall data</a> · <a href="https://waterdata.usgs.gov/monitoring-location/USGS-12118400/">USGS page</a>'},
-  {id:'298',short:'WA-KG-298 (Maple Valley)',name:'WA-KG-298 Maple Valley 1.5 S',kind:'Rain gauge (CoCoRaHS)',lat:47.379516,lon:-122.02289,color:'#e07b00',
+  {id:'298',dir:'left',short:'WA-KG-298 (Maple Valley)',name:'WA-KG-298 Maple Valley 1.5 S',kind:'Rain gauge (CoCoRaHS)',lat:47.379516,lon:-122.02289,color:'#e07b00',
    html:'Daily readings since Oct 2022. Elevation 519 ft.<br><a href="rain.html">Rainfall comparison</a> · <a href="https://dex.cocorahs.org/stations/WA-KG-298">CoCoRaHS page</a>'},
   {id:'328',short:'WA-KG-328 (Black Diamond)',name:'WA-KG-328 Black Diamond 5.5 E',kind:'Rain gauge (CoCoRaHS)',lat:47.317088,lon:-121.893743,color:'#a63d9a',
    html:'Daily readings since Jan 2026.<br><a href="rain.html">Rainfall comparison</a> · <a href="https://dex.cocorahs.org/stations/WA-KG-328">CoCoRaHS page</a>'}
@@ -131,7 +131,7 @@ items.push({layer:site,name:'Ravens Corner site',kind:'King County parcel 302207
 GAUGES.forEach(g=>{
   const m=L.circleMarker([g.lat,g.lon],{radius:9,color:'#fff',weight:2,fillColor:g.color,fillOpacity:1}).addTo(map)
     .bindPopup(`<b>${g.name}</b><br><i>${g.kind}</i><br>${g.html}`)
-    .bindTooltip(g.short,{permanent:true,direction:'right',offset:[10,0],className:'lbl'});
+    .bindTooltip(g.short,{permanent:true,direction:g.dir||'right',offset:[g.dir==='left'?-10:10,0],className:'lbl'});
   items.push({layer:m,name:g.name,kind:g.kind,sw:'',color:g.color});
 });
 map.fitBounds(L.featureGroup(items.map(i=>i.layer)).getBounds(),{padding:[30,30]});
