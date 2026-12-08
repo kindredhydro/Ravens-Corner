@@ -60,7 +60,7 @@ h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
   <h2>Features</h2>
   <div class="list" id="list"></div>
   <p class="note" id="dist"></p>
-  <p class="note">Sources: parcel outline from King County Parcels; basin outline traced from the project deck, georeferenced to Rock Creek; Rock Creek from King County hydrography (Streams layer); gauge locations from USGS and CoCoRaHS. Basemaps: USGS The National Map and OpenStreetMap contributors.</p>
+  <p class="note">Sources: parcel outline from King County Parcels; basin outline traced from the project deck, georeferenced to Rock Creek; Rock Creek from King County hydrography (Streams layer); gauge locations from USGS and CoCoRaHS. Basemaps: USGS The National Map, Esri World Imagery and OpenStreetMap contributors.</p>
 </div></section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -82,10 +82,13 @@ const list=document.getElementById('list');
 if(!window.L){document.getElementById('map').innerHTML='<p style="padding:20px">The map library could not load. Check your internet connection and reload.</p>';}
 else{
 const topo=L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,maxNativeZoom:16,attribution:'USGS The National Map'});
-const img=L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryTopo/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:16,attribution:'USGS The National Map'});
+const img=L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:16,attribution:'USGS The National Map'});
+const esri=L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery &copy; Esri, Maxar, Earthstar Geographics'}),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19}),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,opacity:.7})]);
 const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'});
 const map=L.map('map',{layers:[topo],scrollWheelZoom:true});
-L.control.layers({'Topographic (USGS)':topo,'Imagery with labels (USGS)':img,'Streets (OpenStreetMap)':osm},null,{collapsed:false}).addTo(map);
+L.control.layers({'Topographic (USGS)':topo,'Imagery (Esri World Imagery, with roads and labels)':esri,'Imagery (USGS)':img,'Streets (OpenStreetMap)':osm},null,{collapsed:false}).addTo(map);
 L.control.scale({imperial:true,metric:false}).addTo(map);
 const items=[];
 const basin=L.polygon(ll(BASIN),{color:'#b06a2c',weight:2.5,dashArray:'8 5',fillColor:'#f0c9a0',fillOpacity:.22}).addTo(map)
