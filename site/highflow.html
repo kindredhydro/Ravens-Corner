@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rainfall and high flows</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a field hydrologist's working tool, plain and exact.
+IDEA: a gauge record sheet: rainfall hanging from the top, the hydrograph below.
+PICTURE: the combined hyetograph and hydrograph, full width.
+COLOUR and TYPE: deep river green header, white below; rain in blue, flow in green-black, coral for errors. Inter Tight + Inter.
+LAYOUT: controls band, chart, figure row, water-year table, data preview.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1715);--ink:light-dark(#14201d,#e7efec);--mute:light-dark(#5a6966,#9db0ab);--line:light-dark(#dfe6e4,#26332f);--hd:#00463c;--hdink:#ffffff;--lime:#e6f5c8;--rain:light-dark(#2f6fd6,#79a8f5);--flow:light-dark(#0a5c4f,#7fd6c2);--bad:#ff6f59;--panel:light-dark(#f4f7f6,#16211e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--hd);color:var(--hdink)}
+h1{font:700 clamp(28px,4vw,44px)/1.05 "Inter Tight",Inter,sans-serif;margin:0 0 6px;text-wrap:balance}
+h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
+.sub{color:var(--lime);margin:0;max-width:70ch}
+.sub a{color:var(--lime)}
+nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:14px;font-size:14px}
+nav a{color:var(--lime)}nav a[aria-current]{color:#fff;font-weight:600;text-decoration:none}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px 16px;margin-top:22px;align-items:end}
+label{display:block;font-size:13px;color:var(--lime);margin-bottom:4px}
+input,select,button{font:inherit;font-size:16px;min-height:44px;border-radius:6px;border:1px solid #2f6b61;padding:8px 10px;width:100%;background:#fff;color:#14201d}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+button{cursor:pointer;font-weight:600}
+.go{background:var(--lime);border-color:var(--lime);color:#00463c}
+.go:disabled{opacity:.6;cursor:progress}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.presets button{width:auto;min-height:36px;padding:4px 12px;background:transparent;color:var(--hdink);border-color:#4f8a80;font-weight:500;font-size:14px}
+#status{margin-top:14px;min-height:1.5em;color:var(--lime);font-size:15px}
+#status.err{color:#ffb4a8}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.figs div{padding:14px 16px;border-inline-end:1px solid var(--line)}
+.figs div:last-child{border:0}
+.figs b{display:block;font:700 clamp(22px,3vw,30px)/1.1 "Inter Tight",sans-serif;white-space:nowrap}
+.figs span{font-size:13px;color:var(--mute)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}
+.tools button,.tools label{width:auto;min-height:40px;font-size:15px}
+.tools button{background:var(--panel);color:var(--ink);border-color:var(--line)}
+.tools label{color:var(--ink);display:flex;gap:6px;align-items:center;margin:0}
+.tools input{width:auto;min-height:auto}
+#chart{width:100%;height:clamp(420px,62vh,640px)}
+.empty{display:grid;place-items:center;height:100%;color:var(--mute);background:var(--panel);border-radius:8px;text-align:center;padding:20px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:600;color:var(--mute);position:sticky;top:0;background:var(--bg)}
+th:first-child,td:first-child{text-align:left}
+.scroll{overflow:auto;max-height:460px;border:1px solid var(--line);border-radius:8px}
+.note{font-size:13px;color:var(--mute);max-width:80ch}
+.prov{color:var(--bad)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+details{margin-top:10px}
+summary{cursor:pointer;color:var(--lime);font-size:14px}
+</style>
+<style>#sc1,#sc2{width:100%;height:clamp(380px,55vh,560px)}.seg{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}.seg button{width:auto;min-height:36px;padding:4px 12px;background:var(--panel);color:var(--ink);border-color:var(--line);font-size:14px}.seg button[aria-pressed=true]{background:var(--hd);color:#fff;border-color:var(--hd)}</style>
+<style>.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px 16px;margin-top:18px;align-items:end}.ctl label{display:block;font-size:13px;color:var(--lime);margin-bottom:4px}.ctl .chk{display:flex;gap:8px;align-items:center;color:#fff;font-size:14px}.ctl .chk input{width:auto;min-height:auto}</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <nav><a href="./">Flow and rainfall at the USGS gauge</a><a href="annual.html">Annual flow</a><a href="rain.html">Rainfall comparison</a><a href="highflow.html" aria-current="page">Rainfall and high flows</a><a href="map.html">Map</a></nav>
+  <h1>Rainfall and high flows</h1>
+  <p class="sub">Does Rock Creek only reach high flows once enough rain has fallen in the water year to fill groundwater storage? Each point is a storm: the wettest few-day rain total, paired with the peak daily flow at USGS 12118400 from the day before to two days after.</p>
+  <div class="ctl">
+    <div><label for="thr">Water-year rain before the storm, threshold (in)</label><input id="thr" type="number" step="0.5" min="0" value="12"></div>
+    <div><label for="win">Storm rain window</label><select id="win"><option value="1">1 day</option><option value="3" selected>3 days</option><option value="5">5 days</option></select></div>
+    <div><label for="minp">Smallest storm counted (in)</label><input id="minp" type="number" step="0.25" min="0.25" value="1.5"></div>
+    <div><label for="hiq">High flow (cfs)</label><input id="hiq" type="number" step="5" min="10" value="90"></div>
+    <div><label class="chk"><input type="checkbox" id="wet" checked> November to March storms only</label></div>
+  </div>
+  <div id="status" role="status">Downloading flow and rainfall since October 2003…</div>
+</div></header>
+<main>
+<section class="band"><div class="wrap">
+  <div class="figs" id="figs"></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Storm rain against peak flow</h2>
+  <p class="note">Blue storms came after the water year's rain had passed the threshold; orange storms came before. The lines are straight-line fits for each group. The dashed line is the high-flow level.</p>
+  <div id="sc1"></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Water-year rain before the storm against peak flow</h2>
+  <p class="note">Larger markers are bigger storms. The vertical line is the threshold.</p>
+  <div id="sc2"></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Storms</h2>
+  <div class="tools"><button type="button" id="csv">Download CSV</button></div>
+  <div class="scroll"><table id="tbl"></table></div>
+  <p class="note">Rain is the daily average of the gauges that reported each day: the USGS gauge (from 2003), King County RAV_WS (from Dec 2023) and CoCoRaHS WA-KG-298 and WA-KG-328 (from 2022, each morning reading assigned to the day before). Water-year rain before the storm is the total from October 1 up to the start of the storm window; days with no rain data count as zero, and the table shows how many were missing. Flow is USGS daily mean discharge.</p>
+</div></section>
+</main>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+{
+const API='https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily/items';
+const COCO='https://data.cocorahs.org/export/exportreports.aspx?dtf=1&Format=CSV&ReportDateType=reportdate&TimesInGMT=False&ReportType=Daily';
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)').matches;
+const ink=dark?'#efefef':'#191919',mute=dark?'#9c9c9c':'#666666',grid=dark?'#2a2a2a':'#e6e6e6';
+const ABOVE=dark?'#338ced':'#257de0',BELOW=dark?'#e76624':'#f47230';
+const addDays=(s,n)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const wyOf=d=>{const y=+d.slice(0,4);return +d.slice(5,7)>=10?y+1:y};
+const fmt=(v,d=2)=>v==null||isNaN(v)?'':Number(v).toFixed(d);
+async function getAll(url){let out=[],next=url;while(next){const r=await fetch(next);if(!r.ok)throw new Error('USGS returned '+r.status);const j=await r.json();out=out.concat(j.features||[]);const n=(j.links||[]).find(l=>l.rel==='next');next=n?n.href:null}return out}
+const corr=(a,b)=>{const n=a.length;if(n<3)return null;const ma=a.reduce((s,v)=>s+v,0)/n,mb=b.reduce((s,v)=>s+v,0)/n;let sab=0,saa=0,sbb=0;for(let i=0;i<n;i++){sab+=(a[i]-ma)*(b[i]-mb);saa+=(a[i]-ma)**2;sbb+=(b[i]-mb)**2}return sab/Math.sqrt(saa*sbb)};
+const fit=(xs,ys)=>{const n=xs.length;if(n<3)return null;const mx=xs.reduce((a,b)=>a+b)/n,my=ys.reduce((a,b)=>a+b)/n;let sxy=0,sxx=0;xs.forEach((x,i)=>{sxy+=(x-mx)*(ys[i]-my);sxx+=(x-mx)**2});const m=sxy/sxx;return{m,b:my-m*mx}};
+let D=[],ev=[];
+const cfg={responsive:true,displaylogo:false};
+const lay=(xt,yt,extra)=>Object.assign({margin:{l:64,r:16,t:10,b:54},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,system-ui,sans-serif',color:ink,size:13},
+  legend:{orientation:'h',y:-0.18,font:{color:ink}},hovermode:'closest',xaxis:{gridcolor:grid,zeroline:false,tickfont:{color:mute},title:{text:xt,font:{color:mute}}},yaxis:{gridcolor:grid,zeroline:false,tickfont:{color:mute},title:{text:yt,font:{color:mute}},rangemode:'tozero'}},extra||{});
+function analyse(){
+  const W=+$('win').value,thr=+$('thr').value,minp=+$('minp').value,hq=+$('hiq').value,wet=$('wet').checked;
+  // rolling storm rain and water-year rain before the window
+  let cum=0,miss=0,w=null;const before=[],missB=[];
+  D.forEach((x,i)=>{if(wyOf(x.d)!==w){w=wyOf(x.d);cum=0;miss=0}before[i]=cum;missB[i]=miss;if(x.p==null)miss++;else cum+=x.p});
+  const pw=D.map((x,i)=>{let s=0;for(let k=0;k<W;k++){const y=D[i-k];if(!y||y.p==null)return null;s+=y.p}return s});
+  ev=[];
+  D.forEach((x,i)=>{const p=pw[i];if(p==null||p<minp)return;for(let k=-3;k<=3;k++){const q=pw[i+k];if(k&&q!=null&&(q>p||(q===p&&k<0)))return}
+    const m=+x.d.slice(5,7);if(wet&&![11,12,1,2,3].includes(m))return;
+    let q=null,qd=null;for(let k=-1;k<=2;k++){const y=D[i+k];if(y&&y.q!=null&&(q==null||y.q>q)){q=y.q;qd=y.d}}if(q==null)return;
+    const s0=i-W+1;ev.push({d:x.d,start:D[Math.max(0,s0)].d,p,ant:before[Math.max(0,s0)],miss:missB[Math.max(0,s0)],q,qd})});
+  const A=ev.filter(e=>e.ant>=thr),B=ev.filter(e=>e.ant<thr);
+  const st=g=>{const f=fit(g.map(e=>e.p),g.map(e=>e.q)),r=corr(g.map(e=>e.p),g.map(e=>e.q));const hits=g.filter(e=>e.q>hq).length;
+    return{n:g.length,f,r,hits,max:g.length?Math.max(...g.map(e=>e.q)):null,med:g.length?g.map(e=>e.q).sort((a,b)=>a-b)[g.length>>1]:null}};
+  const sa=st(A),sb=st(B);
+  const hiDays=D.filter(x=>x.q>hq).length;
+  $('figs').innerHTML=`<div><b>${sa.hits} of ${sa.n}</b><span>Storms above ${hq} cfs after ${thr} in of water-year rain</span></div>`+
+    `<div><b>${sb.hits} of ${sb.n}</b><span>Storms above ${hq} cfs before ${thr} in (highest ${fmt(sb.max,1)} cfs)</span></div>`+
+    `<div><b>${sa.f?fmt(sa.f.m,1):'–'} vs ${sb.f?fmt(sb.f.m,1):'–'}</b><span>Extra cfs of peak flow per inch of storm rain, after vs before the threshold</span></div>`+
+    `<div><b>r = ${fmt(sa.r)} vs ${fmt(sb.r)}</b><span>Correlation of storm rain with peak flow, after vs before</span></div>`;
+  const xs=ev.map(e=>e.p),xmax=Math.max(...xs,1)*1.05;
+  const pts=(g,name,col)=>({x:g.map(e=>e.p),y:g.map(e=>e.q),type:'scatter',mode:'markers',name,marker:{color:col,size:9,line:{color:dark?'#191919':'#fff',width:1.5}},
+    customdata:g.map(e=>[e.start,e.d,e.ant,e.qd,e.miss]),hovertemplate:'Storm %{customdata[0]} to %{customdata[1]}<br>%{x:.2f} in of rain<br>Peak %{y:.1f} cfs on %{customdata[3]}<br>%{customdata[2]:.1f} in of water-year rain before<extra></extra>'});
+  const line=(s,col,name)=>s.f?{x:[0,xmax],y:[s.f.b,s.f.b+s.f.m*xmax].map(v=>Math.max(0,v)),type:'scatter',mode:'lines',name,line:{color:col,width:2},hoverinfo:'skip'}:null;
+  Plotly.react('sc1',[pts(A,`After ${thr} in of water-year rain (${A.length})`,ABOVE),pts(B,`Before ${thr} in (${B.length})`,BELOW),line(sa,ABOVE,'Fit, after'),line(sb,BELOW,'Fit, before')].filter(Boolean),
+    lay(`${W}-day storm rain (in)`,'Peak daily flow (cfs)',{shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:hq,y1:hq,line:{color:ink,width:1.5,dash:'dash'}}],
+      annotations:[{xref:'paper',x:0,y:hq,xanchor:'left',yanchor:'bottom',showarrow:false,text:hq+' cfs',font:{color:ink,size:12}}]}),cfg);
+  Plotly.react('sc2',[A,B].map((g,i)=>({x:g.map(e=>e.ant),y:g.map(e=>e.q),type:'scatter',mode:'markers',name:i?`Before ${thr} in`:`After ${thr} in`,
+      marker:{color:i?BELOW:ABOVE,size:g.map(e=>6+e.p*4),line:{color:dark?'#191919':'#fff',width:1.5}},customdata:g.map(e=>[e.start,e.d,e.p,e.qd]),
+      hovertemplate:'Storm %{customdata[0]} to %{customdata[1]}<br>%{customdata[2]:.2f} in of rain<br>Peak %{y:.1f} cfs on %{customdata[3]}<br>%{x:.1f} in of water-year rain before<extra></extra>'})),
+    lay('Water-year rain before the storm (in)','Peak daily flow (cfs)',{shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:hq,y1:hq,line:{color:ink,width:1.5,dash:'dash'}},{type:'line',yref:'paper',y0:0,y1:1,x0:thr,x1:thr,line:{color:mute,width:1.5}}]}),cfg);
+  $('tbl').innerHTML='<tr><th>Storm</th><th>Rain (in)</th><th>Water-year rain before (in)</th><th>Rain days missing before</th><th>Peak flow (cfs)</th><th>Peak date</th><th>Group</th></tr>'+
+    ev.slice().sort((a,b)=>b.q-a.q).map(e=>`<tr><td>${e.start} to ${e.d}</td><td>${fmt(e.p)}</td><td>${fmt(e.ant,1)}</td><td>${e.miss}</td><td>${fmt(e.q,1)}</td><td>${e.qd}</td><td>${e.ant>=thr?'After':'Before'}</td></tr>`).join('');
+}
+['thr','win','minp','hiq','wet'].forEach(id=>$(id).addEventListener('change',()=>D.length&&analyse()));
+$('csv').onclick=()=>{const t='storm_start,storm_end,rain_in,wy_rain_before_in,rain_days_missing_before,peak_flow_cfs,peak_date\n'+ev.map(e=>[e.start,e.d,e.p.toFixed(2),e.ant.toFixed(2),e.miss,e.q,e.qd].join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='storms-rain-vs-peak-flow.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
+(async()=>{try{
+  const end=new Date().toISOString().slice(0,10);
+  const q=(p,s)=>`${API}?monitoring_location_id=USGS-12118400&parameter_code=${p}&statistic_id=${s}&time=2003-10-01/${end}&skipGeometry=true&properties=time,value&limit=50000&f=json`;
+  const coco=st=>fetch(`${COCO}&Station=${st}&StartDate=10/1/2021&EndDate=${+end.slice(5,7)}/${+end.slice(8,10)}/${end.slice(0,4)}`).then(r=>r.ok?r.text():'').catch(()=>'');
+  const [Qf,Pf,rav,c1,c2]=await Promise.all([getAll(q('00060','00003')),getAll(q('00045','00006')),fetch('data/rav_ws_daily.csv').then(r=>r.ok?r.text():'').catch(()=>''),coco('WA-KG-298'),coco('WA-KG-328')]);
+  const Q=new Map(Qf.filter(f=>f.properties.value!=null).map(f=>[f.properties.time.slice(0,10),+f.properties.value]));
+  const R=new Map();const add=(d,v)=>{(R.get(d)||R.set(d,[]).get(d)).push(v)};
+  Pf.forEach(f=>{if(f.properties.value!=null)add(f.properties.time.slice(0,10),+f.properties.value)});
+  if(rav)rav.trim().split(/\r?\n/).slice(1).forEach(l=>{const c=l.split(',');if(c[1]!==''&&c[1]!=null&&!isNaN(+c[1]))add(c[0],+c[1])});
+  [c1,c2].forEach(t=>{if(!t)return;const L=t.trim().split(/\r?\n/);const h=L.shift().split(',').map(x=>x.trim());const io=h.indexOf('ObservationDate'),ia=h.indexOf('TotalPrecipAmt');
+    L.forEach(l=>{const c=l.split(',').map(x=>x.trim());let a=c[ia];if(a==='T')a='0';a=parseFloat(a);if(isNaN(a)||a<0)return;add(addDays(c[io],-1),a)})});
+  const days=[];for(let d='2003-10-01';d<=end;d=addDays(d,1))days.push(d);
+  D=days.map(d=>{const v=R.get(d);return{d,q:Q.has(d)?Q.get(d):null,p:v?v.reduce((a,b)=>a+b,0)/v.length:null}});
+  $('status').textContent=`${Q.size.toLocaleString()} days of flow and ${R.size.toLocaleString()} days of rain, October 2003 to ${end}.`;
+  analyse();
+}catch(e){$('status').textContent='Could not load the data: '+e.message;$('status').className='err'}})();
+}
+</script>
+</body>
+</html>
