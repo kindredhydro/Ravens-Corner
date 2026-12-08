@@ -118,7 +118,7 @@ const items=[];
 const basin=L.polygon(ll(BASIN),{color:'#b06a2c',weight:2.5,dashArray:'8 5',fillColor:'#f0c9a0',fillOpacity:.22}).addTo(map)
   .bindPopup('<b>Rock Creek basin above the USGS gauge</b><br>Traced from the basin outline in the Ravens Corner Approach deck (slide 3), shown there as 11.6 sq mi. USGS gives 11.2 sq mi. The trace is approximate, to within about 20 m.')
   .bindTooltip('Rock Creek basin',{sticky:true,className:'lbl'});
-basin.bringToBack();
+
 items.push({layer:basin,name:'Rock Creek basin',kind:'Above the USGS gauge, traced from the deck',sw:'box basin',color:'#b06a2c'});
 const creek=L.polyline(ll(ROCK),{color:'#1f6fd1',weight:5,opacity:.9}).addTo(map)
   .bindPopup('<b>Rock Creek</b><br>Flows north-west past the site and the USGS gauge to the Cedar River at Maple Valley. Near the site the channel is about 10 ft wide at elevation about 621 ft.')
