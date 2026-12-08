@@ -38,7 +38,7 @@ h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
 .sw{width:18px;height:18px;border-radius:50%;margin-top:3px;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
 .sw.line{border-radius:2px;height:6px;margin-top:9px;border:0;box-shadow:none}
 .sw.box{border-radius:3px;background:rgba(255,111,89,.35)!important;border:2px solid #ff6f59;box-shadow:none}
-.sw.box.basin{background:rgba(240,201,160,.5)!important;border:2px dashed #b06a2c}
+.sw.box.basin{background:rgba(27,153,139,.25)!important;border:2px solid #1b998b}
 .note{font-size:13px;color:var(--mute);max-width:85ch}
 .leaflet-popup-content{font:14px/1.45 Inter,sans-serif;margin:12px 14px}
 .leaflet-popup-content b{font-size:15px}
@@ -68,12 +68,12 @@ h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
   <p class="note" id="dist"></p>
   <p class="note" id="lidarnote"></p>
   <div id="edit" class="editbox" hidden>
-    <h2>Edit the lidar basin outline</h2>
-    <p class="note">Edits the teal dashed outline (Rock Creek burned in). Press Edit outline to get corners at least 500 ft apart. Drag a white corner to move it. To delete one, click it and press Delete selected corner, or right-click or double-click it. To add a corner, drag a small grey midpoint; these only appear on sides over 1,000 ft long, so new corners stay at least 500 ft from their neighbours. Edits are saved in this browser only. Use Download GeoJSON to keep them or bring them into GIS.</p>
+    <h2>Edit the basin outline</h2>
+    <p class="note">Edits the teal basin outline. Press Edit outline to get corners at least 500 ft apart. Drag a white corner to move it. To delete one, click it and press Delete selected corner, or right-click or double-click it. To add a corner, drag a small grey midpoint; these only appear on sides over 1,000 ft long, so new corners stay at least 500 ft from their neighbours. Edits are saved in this browser only. Use Download GeoJSON to keep them or bring them into GIS.</p>
     <p><b>Area: <span id="earea"></span></b></p>
-    <div class="ebtns"><button type="button" id="ebtn">Edit outline</button><button type="button" id="edel" disabled>Delete selected corner</button><button type="button" id="ereset">Reset to lidar result</button><button type="button" id="egeo">Download GeoJSON</button></div>
+    <div class="ebtns"><button type="button" id="ebtn">Edit outline</button><button type="button" id="edel" disabled>Delete selected corner</button><button type="button" id="ereset">Reset to published outline</button><button type="button" id="egeo">Download GeoJSON</button></div>
   </div>
-  <p class="note">Sources: parcel outline from King County Parcels; basin outline traced from the project deck, georeferenced to Rock Creek; Rock Creek from King County hydrography (Streams layer); gauge locations from USGS and CoCoRaHS. Basemaps: USGS The National Map, Esri World Imagery and OpenStreetMap contributors.</p>
+  <p class="note">Sources: parcel outline from King County Parcels; basin delineated from 3DEP lidar with Rock Creek burned in, then edited by hand; Rock Creek from King County hydrography (Streams layer); gauge locations from USGS and CoCoRaHS. Basemaps: USGS The National Map, Esri World Imagery and OpenStreetMap contributors.</p>
 </div></section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -114,16 +114,16 @@ fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{
   const cont=L.layerGroup();let got=false;
   cont.on('add',()=>{if(got)return;got=true;fetch('terrain/contours.json').then(r=>r.json()).then(C=>{const rend=L.canvas({padding:.3,pane:'terrain'});
     C.forEach(([z,c])=>{const big=z%100===0;L.polyline(ll(c),{renderer:rend,color:'#6b3e1e',weight:big?1.5:.6,opacity:big?.9:.55,interactive:false}).addTo(cont)})})});
-  [['basin.json','Basin from lidar, surface as mapped','#7b2cbf',null],['basin_burned.json','Basin from lidar, Rock Creek burned in','#1b998b','6 4']].forEach(([f,label,col,dash])=>
-  fetch('terrain/'+f).then(r=>r.ok?r.json():null).then(b=>{if(!b)return;
-    const lb=L.polygon(ll(b.polygon),{color:col,weight:2.5,dashArray:dash,fill:false}).addTo(map)
-      .bindPopup(`<b>${esc(label)}</b><br>${b.areaSqMi.toFixed(2)} sq mi above the gauge (USGS: 11.2; deck: 11.6)<br><small>${esc(b.method)}.${b.touchesEdge?' <b>It reaches the edge of the lidar area, so it may be cut off.</b>':''}</small>`);
-    ctl.addOverlay(lb,`${label} (${b.areaSqMi.toFixed(1)} sq mi)`);
-    if(b.breakPoint&&f==='basin.json')L.circleMarker([b.breakPoint[1],b.breakPoint[0]],{radius:6,color:'#7b2cbf',weight:2,fillColor:'#fff',fillOpacity:1}).addTo(map)
-      .bindPopup(`<b>Where surface flow on Rock Creek stops reaching the gauge</b><br>First point along the mapped creek, heading upstream, that drains away from the gauge on the unburned lidar. Ground ${b.breakPoint[2].toFixed(1)} ft.`);
-    addItem({layer:lb,name:`${label}: ${b.areaSqMi.toFixed(2)} sq mi`,kind:'Delineated from the lidar on 40 ft cells',sw:'line',color:col});
-    if(f==='basin_burned.json')setupEdit(lb,b);
-  }).catch(()=>{}));
+  Promise.all(['data/basin_edited.json','terrain/basin_burned.json'].map(f=>fetch(f).then(r=>r.ok?r.json():null).catch(()=>null))).then(([ed,b])=>{
+    if(!b&&!ed)return;
+    const pub=ed?ed.geometry.coordinates[0].slice(0,-1):b.polygon,src=ed?'published':'lidar';
+    const lb=L.polygon(ll(pub),{color:'#1b998b',weight:3,fillColor:'#1b998b',fillOpacity:.12}).addTo(map)
+      .bindTooltip('Rock Creek basin',{sticky:true,className:'lbl'});
+    const pop=()=>lb.bindPopup(`<b>Rock Creek basin above the USGS gauge</b><br>${sqmi(lb.getLatLngs()[0]).toFixed(2)} sq mi (USGS: 11.2; deck: 11.6)<br><small>Delineated from the 3DEP lidar with Rock Creek burned in, then edited by hand.</small>`);pop();lb.on('popupopen',pop);
+    ctl.addOverlay(lb,'Rock Creek basin');
+    addItem({layer:lb,name:'Rock Creek basin',kind:'Above the USGS gauge, lidar delineation edited by hand',sw:'box basin',color:'#1b998b'});
+    setupEdit(lb,src);
+  });
   const aoi=L.latLngBounds(m.bounds),c5=L.layerGroup();let c5img=null,c5seq=0;
   const upd5=()=>{if(!map.hasLayer(c5))return;
     if(map.getZoom()<14){if(c5img){c5.removeLayer(c5img);c5img=null}ro.getContainer().textContent='Zoom in closer to see the 5 ft contours';return}
@@ -152,11 +152,6 @@ fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{
 }).catch(()=>{});
 L.control.scale({imperial:true,metric:false}).addTo(map);
 const items=[];
-const basin=L.polygon(ll(BASIN),{color:'#b06a2c',weight:2.5,dashArray:'8 5',fillColor:'#f0c9a0',fillOpacity:.22}).addTo(map)
-  .bindPopup('<b>Rock Creek basin above the USGS gauge</b><br>Traced from the basin outline in the Ravens Corner Approach deck (slide 3), shown there as 11.6 sq mi. USGS gives 11.2 sq mi. The trace is approximate, to within about 20 m.')
-  .bindTooltip('Rock Creek basin',{sticky:true,className:'lbl'});
-
-items.push({layer:basin,name:'Rock Creek basin',kind:'Above the USGS gauge, traced from the deck',sw:'box basin',color:'#b06a2c'});
 const creek=L.polyline(ll(ROCK),{color:'#1f6fd1',weight:5,opacity:.9}).addTo(map)
   .bindPopup('<b>Rock Creek</b><br>Flows north-west past the site and the USGS gauge to the Cedar River at Maple Valley. Near the site the channel is about 10 ft wide at elevation about 621 ft.')
   .bindTooltip('Rock Creek',{sticky:true,className:'lbl'});
@@ -194,14 +189,14 @@ function simplify(lls,tolM){const lat0=lls[0].lat*Math.PI/180,P=lls.map(p=>[p.ln
 function spaced(lls,minM){const lat0=lls[0].lat*Math.PI/180,d=(p,q)=>Math.hypot((p.lng-q.lng)*111320*Math.cos(lat0),(p.lat-q.lat)*110574);
   const out=[lls[0]];for(let i=1;i<lls.length;i++)if(d(lls[i],out[out.length-1])>=minM)out.push(lls[i]);
   while(out.length>3&&d(out[out.length-1],out[0])<minM)out.pop();return out}
-function setupEdit(poly,b){
+function setupEdit(poly,src){
   const box=document.getElementById('edit');box.hidden=false;
   const KEY='rc_basin_edit_v2',MIN_M=152.4,orig=poly.getLatLngs()[0].map(p=>L.latLng(p.lat,p.lng));
   let pts=null;try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(Array.isArray(s)&&s.length>2)pts=s.map(p=>L.latLng(p[0],p[1]))}catch(e){}
   if(pts)poly.setLatLngs(pts);
   const out=document.getElementById('earea'),cnt=()=>poly.getLatLngs()[0].length,btn=document.getElementById('ebtn');let editing=false,sel=-1,handles=L.layerGroup().addTo(map);
   const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(poly.getLatLngs()[0].map(p=>[+p.lat.toFixed(6),+p.lng.toFixed(6)])))}catch(e){}};
-  const show=()=>{const a=sqmi(poly.getLatLngs()[0]);out.textContent=`${a.toFixed(2)} sq mi, ${cnt()} corners${localStorage.getItem(KEY)?' (edited)':' (lidar result)'}`};
+  const show=()=>{const a=sqmi(poly.getLatLngs()[0]);out.textContent=`${a.toFixed(2)} sq mi, ${cnt()} corners${localStorage.getItem(KEY)?' (edited in this browser)':src==='published'?' (published outline)':' (lidar result)'}`};
   const icon=L.divIcon({className:'vh',iconSize:[12,12]}),micon=L.divIcon({className:'vh mid',iconSize:[10,10]});
   const draw=()=>{handles.clearLayers();if(!editing)return;const P=poly.getLatLngs()[0];
     P.forEach((p,i)=>{const h=L.marker(p,{icon,draggable:true,keyboard:false,title:'Drag to move. Right-click or double-click to delete.'}).addTo(handles);
@@ -215,7 +210,7 @@ function setupEdit(poly,b){
       h.on('dragstart',()=>{P.splice(i+1,0,h.getLatLng())});h.on('drag',e=>{P[i+1]=e.target.getLatLng();poly.setLatLngs(P);show()});h.on('dragend',()=>{save();draw()})})};
   btn.onclick=()=>{editing=!editing;btn.textContent=editing?'Finish editing':'Edit outline';
     if(editing){if(!map.hasLayer(poly))poly.addTo(map);if(!localStorage.getItem(KEY)){poly.setLatLngs(spaced(simplify(poly.getLatLngs()[0],20),MIN_M));save()}
-      poly.setStyle({weight:3.5});map.fitBounds(poly.getBounds(),{padding:[20,20]});document.getElementById('map').scrollIntoView({behavior:'smooth',block:'start'})}else poly.setStyle({weight:2.5});
+      poly.setStyle({weight:4});map.fitBounds(poly.getBounds(),{padding:[20,20]});document.getElementById('map').scrollIntoView({behavior:'smooth',block:'start'})}else poly.setStyle({weight:3});
     draw();show()};
   document.getElementById('edel').onclick=()=>{const P=poly.getLatLngs()[0];if(sel<0||P.length<=3)return;P.splice(sel,1);sel=-1;poly.setLatLngs(P);save();show();draw()};
   document.getElementById('ereset').onclick=()=>{try{localStorage.removeItem(KEY)}catch(e){}poly.setLatLngs(orig);draw();show()};
