@@ -136,7 +136,7 @@ function bars(){
       customdata:years.map(w=>[w.days,Math.round(w.vol)]),hovertemplate:'%{x}<br>Mean %{y:.1f} cfs<br>%{customdata[1]:,} acre-ft from %{customdata[0]} days<extra></extra>'}],
     Object.assign(layout('Mean annual flow (cfs)',{rangemode:'tozero'}),{showlegend:false,bargap:.3,xaxis:{type:'category',tickfont:{color:ink}},
       shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:med,y1:med,line:{color:ink,width:2,dash:'dash'}}],
-      annotations:[{xref:'paper',x:1,y:med,yanchor:'bottom',xanchor:'right',showarrow:false,text:`Median annual flow ${med.toFixed(1)} cfs (${c.length} complete water years)`,font:{color:ink,size:13}}]}),cfg);
+      margin:{l:64,r:16,t:34,b:44},annotations:[{xref:'paper',yref:'paper',x:1,y:1.02,yanchor:'bottom',xanchor:'right',showarrow:false,text:`Dashed line: median annual flow ${med.toFixed(1)} cfs (${c.length} complete water years)`,font:{color:ink,size:13}}]}),cfg);
   $('figs').innerHTML=`<div><b>${med.toFixed(1)} cfs</b><span>Median annual flow, all ${c.length} complete water years</span></div>`+
     `<div><b>${mo.toFixed(1)} cfs</b><span>Median, WY1957 to WY1962</span></div><div><b>${mn.toFixed(1)} cfs</b><span>Median, WY2022 to WY${Math.max(...c.map(w=>w.wy))}</span></div>`+
     years.filter(w=>!w.complete).map(w=>`<div><b>${w.mean.toFixed(1)} cfs</b><span>WY${w.wy} so far (${w.days} days)</span></div>`).join('');
