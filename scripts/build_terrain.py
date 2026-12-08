@@ -33,7 +33,7 @@ CELL_FT = 20.0
 TILE = 1000
 GAUGE = (-122.0109484, 47.36232337)   # USGS 12118400, from the USGS monitoring-location record
 BURN_FT = 15                          # depth the mapped Rock Creek channel is burned into the DEM for the 'burned' basin
-SNAP_M = 90                           # search radius for the highest-flow cell near the gauge
+SNAP_M = 40                           # search radius for the highest-flow cell near the gauge
 M2FT = 3.280839895
 
 def mx(lon): return math.radians(lon) * R
@@ -210,6 +210,8 @@ def main():
     mask, outlet, touches, acc = delineate(z, d, k, x0, y1, W, H)
     # where along the mapped creek does surface flow stop reaching the gauge?
     C = creek()
+    gi_ = min(range(len(C)), key=lambda i: (C[i][0] - GAUGE[0]) ** 2 + (C[i][1] - GAUGE[1]) ** 2)
+    C = C[gi_:]                          # the line runs from the Cedar River upstream; keep the part above the gauge
     pts = []
     for (a0, b0), (a1, b1) in zip(C[:-1], C[1:]):
         for t in np.linspace(0, 1, 12, endpoint=False):
