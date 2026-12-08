@@ -71,7 +71,8 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
   <h1>Rainfall and high flows</h1>
   <p class="sub">Does Rock Creek only reach high flows once enough rain has fallen in the water year to fill groundwater storage? Each point is a storm: the wettest few-day rain total, paired with the peak daily flow at USGS 12118400 from the day before to two days after.</p>
   <div class="ctl">
-    <div><label for="thr">Water-year rain before the storm, threshold (in)</label><input id="thr" type="number" step="0.5" min="0" value="12"></div>
+    <div><label for="ante">Rain before the storm, measured over</label><select id="ante"><option value="wy">The water year to date</option><option value="30">The previous 30 days</option><option value="60" selected>The previous 60 days</option><option value="90">The previous 90 days</option></select></div>
+    <div><label for="thr">Rain before the storm, threshold (in)</label><input id="thr" type="number" step="0.5" min="0" value="12"></div>
     <div><label for="win">Storm rain window</label><select id="win"><option value="1">1 day</option><option value="3">3 days</option><option value="5" selected>5 days</option></select></div>
     <div><label for="minp">Smallest storm counted (in)</label><input id="minp" type="number" step="0.25" min="0.25" value="1.5"></div>
     <div><label for="hiq">High flow (cfs)</label><input id="hiq" type="number" step="5" min="10" value="90"></div>
@@ -85,11 +86,11 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>Storm rain against peak flow</h2>
-  <p class="note">Blue storms came after the water year's rain had passed the threshold; orange storms came before. The lines are straight-line fits for each group. The dashed line is the high-flow level.</p>
+  <p class="note">Blue storms came after the rain before the storm had passed the threshold; orange storms came before. The lines are straight-line fits for each group. The dashed line is the high-flow level.</p>
   <div id="sc1"></div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
-  <h2>Water-year rain before the storm against peak flow</h2>
+  <h2>Rain before the storm against peak flow</h2>
   <p class="note">Larger markers are bigger storms. The vertical line is the threshold.</p>
   <div id="sc2"></div>
 </div></section>
@@ -97,7 +98,7 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
   <h2>Storms</h2>
   <div class="tools"><button type="button" id="csv">Download CSV</button></div>
   <div class="scroll"><table id="tbl"></table></div>
-  <p class="note">Rain is the daily average of the gauges that reported each day: the USGS gauge (from 2003), King County RAV_WS (from Dec 2023) and CoCoRaHS WA-KG-298 and WA-KG-328 (from 2022, each morning reading assigned to the day before). Water-year rain before the storm is the total from October 1 up to the start of the storm window; days with no rain data count as zero, and the table shows how many were missing. Flow is USGS daily mean discharge.</p>
+  <p class="note">Rain is the daily average of the gauges that reported each day: the USGS gauge (from 2003), King County RAV_WS (from Dec 2023) and CoCoRaHS WA-KG-298 and WA-KG-328 (from 2022, each morning reading assigned to the day before). Rain before the storm is the total from October 1, or over the previous 30, 60 or 90 days, up to the start of the storm window; days with no rain data count as zero, and the table shows how many were missing. Flow is USGS daily mean discharge.</p>
 </div></section>
 </main>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
@@ -120,10 +121,11 @@ const cfg={responsive:true,displaylogo:false};
 const lay=(xt,yt,extra)=>Object.assign({margin:{l:64,r:16,t:10,b:54},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,system-ui,sans-serif',color:ink,size:13},
   legend:{orientation:'h',y:-0.18,font:{color:ink}},hovermode:'closest',xaxis:{gridcolor:grid,zeroline:false,tickfont:{color:mute},title:{text:xt,font:{color:mute}}},yaxis:{gridcolor:grid,zeroline:false,tickfont:{color:mute},title:{text:yt,font:{color:mute}},rangemode:'tozero'}},extra||{});
 function analyse(){
-  const W=+$('win').value,thr=+$('thr').value,minp=+$('minp').value,hq=+$('hiq').value,wet=$('wet').checked;
+  const AN=$('ante').value,AL=AN==='wy'?'water-year rain':`rain in the previous ${AN} days`,W=+$('win').value,thr=+$('thr').value,minp=+$('minp').value,hq=+$('hiq').value,wet=$('wet').checked;
   // rolling storm rain and water-year rain before the window
   let cum=0,miss=0,w=null;const before=[],missB=[];
-  D.forEach((x,i)=>{if(wyOf(x.d)!==w){w=wyOf(x.d);cum=0;miss=0}before[i]=cum;missB[i]=miss;if(x.p==null)miss++;else cum+=x.p});
+  if(AN==='wy')D.forEach((x,i)=>{if(wyOf(x.d)!==w){w=wyOf(x.d);cum=0;miss=0}before[i]=cum;missB[i]=miss;if(x.p==null)miss++;else cum+=x.p});
+  else{const n=+AN;D.forEach((x,i)=>{let t=0,m=0;for(let k=1;k<=n;k++){const y=D[i-k];if(!y||y.p==null)m++;else t+=y.p}before[i]=t;missB[i]=m})}
   const pw=D.map((x,i)=>{let s=0;for(let k=0;k<W;k++){const y=D[i-k];if(!y||y.p==null)return null;s+=y.p}return s});
   ev=[];
   D.forEach((x,i)=>{const p=pw[i];if(p==null||p<minp)return;for(let k=-3;k<=3;k++){const q=pw[i+k];if(k&&q!=null&&(q>p||(q===p&&k<0)))return}
@@ -135,25 +137,25 @@ function analyse(){
     return{n:g.length,f,r,hits,max:g.length?Math.max(...g.map(e=>e.q)):null,med:g.length?g.map(e=>e.q).sort((a,b)=>a-b)[g.length>>1]:null}};
   const sa=st(A),sb=st(B);
   const hiDays=D.filter(x=>x.q>hq).length;
-  $('figs').innerHTML=`<div><b>${sa.hits} of ${sa.n}</b><span>Storms above ${hq} cfs after ${thr} in of water-year rain</span></div>`+
+  $('figs').innerHTML=`<div><b>${sa.hits} of ${sa.n}</b><span>Storms above ${hq} cfs after ${thr} in of ${AL}</span></div>`+
     `<div><b>${sb.hits} of ${sb.n}</b><span>Storms above ${hq} cfs before ${thr} in (highest ${fmt(sb.max,1)} cfs)</span></div>`+
     `<div><b>${sa.f?fmt(sa.f.m,1):'–'} vs ${sb.f?fmt(sb.f.m,1):'–'}</b><span>Extra cfs of peak flow per inch of storm rain, after vs before the threshold</span></div>`+
     `<div><b>r = ${fmt(sa.r)} vs ${fmt(sb.r)}</b><span>Correlation of storm rain with peak flow, after vs before</span></div>`;
   const xs=ev.map(e=>e.p),xmax=Math.max(...xs,1)*1.05;
   const pts=(g,name,col)=>({x:g.map(e=>e.p),y:g.map(e=>e.q),type:'scatter',mode:'markers',name,marker:{color:col,size:9,line:{color:dark?'#191919':'#fff',width:1.5}},
-    customdata:g.map(e=>[e.start,e.d,e.ant,e.qd,e.miss]),hovertemplate:'Storm %{customdata[0]} to %{customdata[1]}<br>%{x:.2f} in of rain<br>Peak %{y:.1f} cfs on %{customdata[3]}<br>%{customdata[2]:.1f} in of water-year rain before<extra></extra>'});
+    customdata:g.map(e=>[e.start,e.d,e.ant,e.qd,e.miss]),hovertemplate:'Storm %{customdata[0]} to %{customdata[1]}<br>%{x:.2f} in of rain<br>Peak %{y:.1f} cfs on %{customdata[3]}<br>%{customdata[2]:.1f} in of '+AL+' before<extra></extra>'});
   const line=(s,col,name)=>s.f?{x:[0,xmax],y:[s.f.b,s.f.b+s.f.m*xmax].map(v=>Math.max(0,v)),type:'scatter',mode:'lines',name,line:{color:col,width:2},hoverinfo:'skip'}:null;
-  Plotly.react('sc1',[pts(A,`After ${thr} in of water-year rain (${A.length})`,ABOVE),pts(B,`Before ${thr} in (${B.length})`,BELOW),line(sa,ABOVE,'Fit, after'),line(sb,BELOW,'Fit, before')].filter(Boolean),
+  Plotly.react('sc1',[pts(A,`After ${thr} in of ${AL} (${A.length})`,ABOVE),pts(B,`Before ${thr} in (${B.length})`,BELOW),line(sa,ABOVE,'Fit, after'),line(sb,BELOW,'Fit, before')].filter(Boolean),
     lay(`${W}-day storm rain (in)`,'Peak daily flow (cfs)',{shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:hq,y1:hq,line:{color:ink,width:1.5,dash:'dash'}}],
       annotations:[{xref:'paper',x:0,y:hq,xanchor:'left',yanchor:'bottom',showarrow:false,text:hq+' cfs',font:{color:ink,size:12}}]}),cfg);
   Plotly.react('sc2',[A,B].map((g,i)=>({x:g.map(e=>e.ant),y:g.map(e=>e.q),type:'scatter',mode:'markers',name:i?`Before ${thr} in`:`After ${thr} in`,
       marker:{color:i?BELOW:ABOVE,size:g.map(e=>6+e.p*4),line:{color:dark?'#191919':'#fff',width:1.5}},customdata:g.map(e=>[e.start,e.d,e.p,e.qd]),
-      hovertemplate:'Storm %{customdata[0]} to %{customdata[1]}<br>%{customdata[2]:.2f} in of rain<br>Peak %{y:.1f} cfs on %{customdata[3]}<br>%{x:.1f} in of water-year rain before<extra></extra>'})),
-    lay('Water-year rain before the storm (in)','Peak daily flow (cfs)',{shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:hq,y1:hq,line:{color:ink,width:1.5,dash:'dash'}},{type:'line',yref:'paper',y0:0,y1:1,x0:thr,x1:thr,line:{color:mute,width:1.5}}]}),cfg);
-  $('tbl').innerHTML='<tr><th>Storm</th><th>Rain (in)</th><th>Water-year rain before (in)</th><th>Rain days missing before</th><th>Peak flow (cfs)</th><th>Peak date</th><th>Group</th></tr>'+
+      hovertemplate:'Storm %{customdata[0]} to %{customdata[1]}<br>%{customdata[2]:.2f} in of rain<br>Peak %{y:.1f} cfs on %{customdata[3]}<br>%{x:.1f} in of '+AL+' before<extra></extra>'})),
+    lay((AN==='wy'?'Water-year rain':`Rain in the previous ${AN} days`)+' before the storm (in)','Peak daily flow (cfs)',{shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:hq,y1:hq,line:{color:ink,width:1.5,dash:'dash'}},{type:'line',yref:'paper',y0:0,y1:1,x0:thr,x1:thr,line:{color:mute,width:1.5}}]}),cfg);
+  $('tbl').innerHTML=`<tr><th>Storm</th><th>Rain (in)</th><th>${AL[0].toUpperCase()+AL.slice(1)} before (in)</th><th>Rain days missing before</th><th>Peak flow (cfs)</th><th>Peak date</th><th>Group</th></tr>`+
     ev.slice().sort((a,b)=>b.q-a.q).map(e=>`<tr><td>${e.start} to ${e.d}</td><td>${fmt(e.p)}</td><td>${fmt(e.ant,1)}</td><td>${e.miss}</td><td>${fmt(e.q,1)}</td><td>${e.qd}</td><td>${e.ant>=thr?'After':'Before'}</td></tr>`).join('');
 }
-['thr','win','minp','hiq','wet'].forEach(id=>$(id).addEventListener('change',()=>D.length&&analyse()));
+['ante','thr','win','minp','hiq','wet'].forEach(id=>$(id).addEventListener('change',()=>D.length&&analyse()));
 $('csv').onclick=()=>{const t='storm_start,storm_end,rain_in,wy_rain_before_in,rain_days_missing_before,peak_flow_cfs,peak_date\n'+ev.map(e=>[e.start,e.d,e.p.toFixed(2),e.ant.toFixed(2),e.miss,e.q,e.qd].join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='storms-rain-vs-peak-flow.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
 (async()=>{try{
