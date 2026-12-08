@@ -68,7 +68,7 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
 <header class="band"><div class="wrap">
   <nav><a href="./">Flow and rainfall at the USGS gauge</a><a href="annual.html" aria-current="page">Annual flow</a><a href="rain.html">Rainfall comparison</a><a href="map.html">Map</a></nav>
   <h1>Annual flow at the USGS gauge</h1>
-  <p class="sub">USGS 12118400, Rock Creek at Hwy 516 near Ravensdale. Daily mean flow for each complete water year (October 1 to September 30) from the 1950s and 1960s record (WY1957 to WY1962) and since October 1, 2021, with medians. The gauge also ran from 2001 to 2021; those years are left out here.</p>
+  <p class="sub">USGS 12118400, Rock Creek at Hwy 516 near Ravensdale. Daily mean flow for each complete water year (October 1 to September 30) from the 1950s and 1960s record (WY1957 to WY1962) and since October 1, 2001, with medians. USGS has no record for WY1963 to WY2001.</p>
   <div id="status" role="status">Downloading daily flows from USGS…</div>
 </div></header>
 <main>
@@ -83,7 +83,7 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>Mean annual flow</h2>
-  <p class="note">Bars show each water year's mean flow: orange for WY1957 to WY1962, blue for WY2022 on. The dashed line is the median of all the complete water years. The current water year is shown hatched because it's only partly through.</p>
+  <p class="note">Bars show each water year's mean flow: orange for WY1957 to WY1962, blue for WY2002 on. The dashed line is the median of all the complete water years. The current water year is shown hatched because it's only partly through.</p>
   <div id="bars"></div>
   <div class="tools"><button type="button" id="csv">Download CSV</button></div>
   <div class="scroll"><table id="tbl"></table></div>
@@ -100,11 +100,11 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
 <script>
 {
 const API='https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily/items';
-const SITE='12118400',RANGES=[['1956-10-01','1962-09-30'],['2021-10-01',null]];
+const SITE='12118400',RANGES=[['1956-10-01','1962-09-30'],['2001-10-01',null]];
 const $=id=>document.getElementById(id);
 const dark=matchMedia('(prefers-color-scheme: dark)').matches;
 const ink=dark?'#efefef':'#191919',mute=dark?'#9c9c9c':'#666666',grid=dark?'#2a2a2a':'#e6e6e6';
-const PER={old:{name:'WY1957 to WY1962',col:dark?'#e76624':'#f47230'},new:{name:'WY2022 on',col:dark?'#338ced':'#257de0'}};
+const PER={old:{name:'WY1957 to WY1962',col:dark?'#e76624':'#f47230'},new:{name:'WY2002 on',col:dark?'#338ced':'#257de0'}};
 const CUR=dark?'#00a888':'#00b894',ALL=dark?'#bdbdbd':'#4d4d4d';
 const per=wy=>wy<2000?'old':'new';
 const wyOf=s=>{const y=+s.slice(0,4),m=+s.slice(5,7);return m>=10?y+1:y};
@@ -121,7 +121,7 @@ function draw(){
   const seen={};
   const tr=years.map(w=>{const r=rows.filter(x=>x.wy===w.wy),k=w.complete?per(w.wy):'cur';const first=!seen[k];seen[k]=1;
     return{x:r.map(x=>axisDate(x.t)),y:r.map(x=>log&&x.q<=0?null:x.q),name:k==='cur'?`WY${w.wy} to date`:PER[k].name,legendgroup:k,showlegend:first,
-      type:'scatter',mode:'lines',line:{color:k==='cur'?CUR:PER[k].col,width:k==='cur'?2.5:1.2},opacity:k==='cur'?1:.55,
+      type:'scatter',mode:'lines',line:{color:k==='cur'?CUR:PER[k].col,width:k==='cur'?2.5:1},opacity:k==='cur'?1:.35,
       hovertemplate:`WY${w.wy}, %{x|%b %d}: %{y:.1f} cfs<extra></extra>`}});
   const md=new Map();rows.filter(r=>years.find(w=>w.wy===r.wy).complete).forEach(r=>{const k=axisDate(r.t);(md.get(k)||md.set(k,[]).get(k)).push(r.q)});
   const ks=[...md.keys()].sort();
@@ -132,13 +132,13 @@ function bars(){
   const c=comp(),med=median(c.map(w=>w.mean)),mo=median(c.filter(w=>per(w.wy)==='old').map(w=>w.mean)),mn=median(c.filter(w=>per(w.wy)==='new').map(w=>w.mean));
   const col=w=>w.complete?PER[per(w.wy)].col:CUR;
   Plotly.react('bars',[{x:years.map(w=>'WY'+w.wy),y:years.map(w=>w.mean),type:'bar',marker:{color:years.map(col),pattern:{shape:years.map(w=>w.complete?'':'/'),fgcolor:dark?'#191919':'#ffffff'}},
-      text:years.map(w=>w.mean.toFixed(1)),textposition:'outside',textfont:{color:ink},cliponaxis:false,
+      text:years.map(w=>w.mean.toFixed(1)),textposition:'outside',textfont:{color:ink,size:11},cliponaxis:false,
       customdata:years.map(w=>[w.days,Math.round(w.vol)]),hovertemplate:'%{x}<br>Mean %{y:.1f} cfs<br>%{customdata[1]:,} acre-ft from %{customdata[0]} days<extra></extra>'}],
     Object.assign(layout('Mean annual flow (cfs)',{rangemode:'tozero'}),{showlegend:false,bargap:.3,xaxis:{type:'category',tickfont:{color:ink}},
       shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:med,y1:med,line:{color:ink,width:2,dash:'dash'}}],
       margin:{l:64,r:16,t:34,b:44},annotations:[{xref:'paper',yref:'paper',x:1,y:1.02,yanchor:'bottom',xanchor:'right',showarrow:false,text:`Dashed line: median annual flow ${med.toFixed(1)} cfs (${c.length} complete water years)`,font:{color:ink,size:13}}]}),cfg);
   $('figs').innerHTML=`<div><b>${med.toFixed(1)} cfs</b><span>Median annual flow, all ${c.length} complete water years</span></div>`+
-    `<div><b>${mo.toFixed(1)} cfs</b><span>Median, WY1957 to WY1962</span></div><div><b>${mn.toFixed(1)} cfs</b><span>Median, WY2022 to WY${Math.max(...c.map(w=>w.wy))}</span></div>`+
+    `<div><b>${mo.toFixed(1)} cfs</b><span>Median, WY1957 to WY1962</span></div><div><b>${mn.toFixed(1)} cfs</b><span>Median, WY2002 to WY${Math.max(...c.map(w=>w.wy))}</span></div>`+
     years.filter(w=>!w.complete).map(w=>`<div><b>${w.mean.toFixed(1)} cfs</b><span>WY${w.wy} so far (${w.days} days)</span></div>`).join('');
   $('tbl').innerHTML='<tr><th>Water year</th><th>Days</th><th>Mean flow (cfs)</th><th>Volume (acre-ft)</th><th>Peak daily (cfs)</th><th>Lowest daily (cfs)</th><th>Provisional days</th></tr>'+
     years.map(w=>`<tr><td>WY${w.wy}${w.complete?'':' (to date)'}</td><td>${w.days}</td><td>${w.mean.toFixed(2)}</td><td>${Math.round(w.vol).toLocaleString()}</td><td>${w.max.toFixed(1)}</td><td>${w.min.toFixed(2)}</td><td>${w.prov}</td></tr>`).join('')+
@@ -149,7 +149,7 @@ function monthly(){
   const mm={};rows.filter(r=>years.find(w=>w.wy===r.wy).complete).forEach(r=>{const k=r.wy+'|'+r.t.slice(5,7);(mm[k]=mm[k]||[]).push(r.q)});
   const mi=m=>String((m+9)%12+1).padStart(2,'0');
   const grp=f=>MON.map((_,i)=>median(comp().filter(f).map(w=>{const v=mm[w.wy+'|'+mi(i)];return v?v.reduce((a,b)=>a+b,0)/v.length:null})));
-  const S=[[PER.old.name,PER.old.col,grp(w=>per(w.wy)==='old')],['WY2022 to WY'+Math.max(...comp().map(w=>w.wy)),PER.new.col,grp(w=>per(w.wy)==='new')],[`All ${comp().length} complete years`,ALL,grp(()=>true)]];
+  const S=[[PER.old.name,PER.old.col,grp(w=>per(w.wy)==='old')],['WY2002 to WY'+Math.max(...comp().map(w=>w.wy)),PER.new.col,grp(w=>per(w.wy)==='new')],[`All ${comp().length} complete years`,ALL,grp(()=>true)]];
   Plotly.react('months',S.map(([n,c,y])=>({x:MON,y,name:n,type:'bar',marker:{color:c,line:{color:dark?'#191919':'#ffffff',width:2}},hovertemplate:`${n}<br>%{x}: %{y:.1f} cfs<extra></extra>`})),
     Object.assign(layout('Median of monthly mean flow (cfs)',{rangemode:'tozero'}),{barmode:'group',bargap:.25,xaxis:{tickfont:{color:ink}}}),cfg);
   $('mtbl').innerHTML='<tr><th>Month</th>'+S.map(x=>`<th>${x[0]}</th>`).join('')+'</tr>'+MON.map((m,i)=>`<tr><td>${m}</td>${S.map(x=>`<td>${x[2][i]==null?'':x[2][i].toFixed(2)}</td>`).join('')}</tr>`).join('');
@@ -157,7 +157,7 @@ function monthly(){
 $('lin').onclick=()=>{log=false;$('lin').setAttribute('aria-pressed','true');$('log').setAttribute('aria-pressed','false');draw()};
 $('log').onclick=()=>{log=true;$('log').setAttribute('aria-pressed','true');$('lin').setAttribute('aria-pressed','false');draw()};
 $('csv').onclick=()=>{const t='date,water_year,flow_cfs,approval\n'+rows.map(r=>`${r.t},${r.wy},${r.q},${r.prov?'Provisional':'Approved'}`).join('\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='usgs-12118400-daily-flow-wy1957-1962-and-since-wy2022.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='usgs-12118400-daily-flow-wy1957-1962-and-since-wy2002.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
 (async()=>{try{
   const end=new Date().toISOString().slice(0,10);
   const fs=await Promise.all(RANGES.map(([s,e])=>getAll(`${API}?monitoring_location_id=USGS-${SITE}&parameter_code=00060&statistic_id=00003&time=${s}/${e||end}&skipGeometry=true&properties=time,value,approval_status&limit=50000&f=json`)));
@@ -166,7 +166,7 @@ $('csv').onclick=()=>{const t='date,water_year,flow_cfs,approval\n'+rows.map(r=>
   const g=new Map();rows.forEach(r=>(g.get(r.wy)||g.set(r.wy,[]).get(r.wy)).push(r));
   years=[...g].map(([wy,r])=>{const n=((Date.UTC(wy,8,30)-Date.UTC(wy-1,9,1))/864e5)+1;const s=r.reduce((a,b)=>a+b.q,0);
     return{wy,days:r.length,complete:r.length>=n-5,mean:s/r.length,vol:s*1.98347,max:Math.max(...r.map(x=>x.q)),min:Math.min(...r.map(x=>x.q)),prov:r.filter(x=>x.prov).length}});
-  $('status').textContent=`${rows.length.toLocaleString()} daily values: WY1957 to WY1962 and ${'2021-10-01'} to ${rows[rows.length-1].t}.`;
+  $('status').textContent=`${rows.length.toLocaleString()} daily values: WY1957 to WY1962 and 2001-10-01 to ${rows[rows.length-1].t}.`;
   draw();bars();monthly();
 }catch(e){$('status').textContent='Could not load USGS data: '+e.message;$('status').className='err'}})();
 }
