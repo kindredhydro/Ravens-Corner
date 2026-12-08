@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rainfall Comparison</title>
+<title>Rainfall</title>
 <meta name="claude:search" content="A page that downloads daily rainfall from a USGS stream gauge and from CoCoRaHS volunteer rain gauges and overlays them. Shows daily bars, cumulative rainfall lines, monthly totals per station and a CSV or Excel download of the merged record.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -65,8 +65,8 @@ td small{color:var(--mute)}
 </head>
 <body>
 <header class="band"><div class="wrap">
-  <nav><a href="./">Flow and rainfall at the USGS gauge</a><a href="annual.html">Annual flow</a><a href="rain.html" aria-current="page">Rainfall comparison</a><a href="highflow.html">Rainfall and high flows</a><a href="map.html">Map</a></nav>
-  <h1>Rainfall at four gauges</h1>
+  <nav><a href="./">Map</a><a href="flow.html">Rock Creek Flow and Rainfall</a><a href="annual.html">Annual and Monthly Flow Summary</a><a href="rain.html" aria-current="page">Rainfall</a><a href="highflow.html">Rainfall and Flow Analysis</a></nav>
+  <h1>Rainfall</h1>
   <p class="sub">Daily rainfall at USGS 12118400 (Rock Creek at Hwy 516) overlaid with King County's <a href="https://green2.kingcounty.gov/hydrology/GaugeSite.aspx?G_ID=2279">Ravensdale Weather Station (RAV_WS)</a> and the CoCoRaHS volunteer gauges <a href="https://dex.cocorahs.org/stations/WA-KG-298">WA-KG-298 Maple Valley 1.5 S</a> and <a href="https://dex.cocorahs.org/stations/WA-KG-328">WA-KG-328 Black Diamond 5.5 E</a>.</p>
   <form id="f">
     <div><label for="usgs">USGS site number</label><input id="usgs" value="12118400" inputmode="numeric" autocomplete="off"></div>

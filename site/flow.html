@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rock Creek Flow and Rainfall</title>
+<meta name="claude:search" content="A tool that downloads streamflow and rainfall records for a USGS stream gauge from the USGS Water Data API. Pick a gauge, a date range and daily or 15-minute data, then view a combined rainfall and flow chart, a water-year summary and download the data as CSV or Excel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a field hydrologist's working tool, plain and exact.
+IDEA: a gauge record sheet: rainfall hanging from the top, the hydrograph below.
+PICTURE: the combined hyetograph and hydrograph, full width.
+COLOUR and TYPE: deep river green header, white below; rain in blue, flow in green-black, coral for errors. Inter Tight + Inter.
+LAYOUT: controls band, chart, figure row, water-year table, data preview.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1715);--ink:light-dark(#14201d,#e7efec);--mute:light-dark(#5a6966,#9db0ab);--line:light-dark(#dfe6e4,#26332f);--hd:#00463c;--hdink:#ffffff;--lime:#e6f5c8;--rain:light-dark(#2f6fd6,#79a8f5);--flow:light-dark(#0a5c4f,#7fd6c2);--bad:#ff6f59;--panel:light-dark(#f4f7f6,#16211e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--hd);color:var(--hdink)}
+h1{font:700 clamp(28px,4vw,44px)/1.05 "Inter Tight",Inter,sans-serif;margin:0 0 6px;text-wrap:balance}
+h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
+.sub{color:var(--lime);margin:0;max-width:70ch}
+.sub a{color:var(--lime)}
+nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:14px;font-size:14px}
+nav a{color:var(--lime)}nav a[aria-current]{color:#fff;font-weight:600;text-decoration:none}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px 16px;margin-top:22px;align-items:end}
+label{display:block;font-size:13px;color:var(--lime);margin-bottom:4px}
+input,select,button{font:inherit;font-size:16px;min-height:44px;border-radius:6px;border:1px solid #2f6b61;padding:8px 10px;width:100%;background:#fff;color:#14201d}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+button{cursor:pointer;font-weight:600}
+.go{background:var(--lime);border-color:var(--lime);color:#00463c}
+.go:disabled{opacity:.6;cursor:progress}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.presets button{width:auto;min-height:36px;padding:4px 12px;background:transparent;color:var(--hdink);border-color:#4f8a80;font-weight:500;font-size:14px}
+#status{margin-top:14px;min-height:1.5em;color:var(--lime);font-size:15px}
+#status.err{color:#ffb4a8}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.figs div{padding:14px 16px;border-inline-end:1px solid var(--line)}
+.figs div:last-child{border:0}
+.figs b{display:block;font:700 clamp(22px,3vw,30px)/1.1 "Inter Tight",sans-serif;white-space:nowrap}
+.figs span{font-size:13px;color:var(--mute)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}
+.tools button,.tools label{width:auto;min-height:40px;font-size:15px}
+.tools button{background:var(--panel);color:var(--ink);border-color:var(--line)}
+.tools label{color:var(--ink);display:flex;gap:6px;align-items:center;margin:0}
+.tools input{width:auto;min-height:auto}
+#chart{width:100%;height:clamp(420px,62vh,640px)}
+.empty{display:grid;place-items:center;height:100%;color:var(--mute);background:var(--panel);border-radius:8px;text-align:center;padding:20px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:600;color:var(--mute);position:sticky;top:0;background:var(--bg)}
+th:first-child,td:first-child{text-align:left}
+.scroll{overflow:auto;max-height:460px;border:1px solid var(--line);border-radius:8px}
+.note{font-size:13px;color:var(--mute);max-width:80ch}
+.prov{color:var(--bad)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+details{margin-top:10px}
+summary{cursor:pointer;color:var(--lime);font-size:14px}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <nav><a href="./">Map</a><a href="flow.html" aria-current="page">Rock Creek Flow and Rainfall</a><a href="annual.html">Annual and Monthly Flow Summary</a><a href="rain.html">Rainfall</a><a href="highflow.html">Rainfall and Flow Analysis</a></nav>
+  <h1>Rock Creek flow and rainfall</h1>
+  <p class="sub">Downloads daily mean discharge and daily rainfall (or 15-minute data) from the <a href="https://api.waterdata.usgs.gov/">USGS Water Data API</a>. Set up for Rock Creek at Highway 516 near Ravensdale, WA (USGS 12118400).</p>
+  <form id="f">
+    <div><label for="site">USGS site number</label><input id="site" value="12118400" inputmode="numeric" autocomplete="off"></div>
+    <div><label for="kind">Data</label><select id="kind"><option value="daily">Daily (mean flow, total rain)</option><option value="cont">15-minute (instantaneous)</option></select></div>
+    <div><label for="start">Start date</label><input id="start" type="date"></div>
+    <div><label for="end">End date</label><input id="end" type="date"></div>
+    <div><button class="go" id="go" type="submit">Download data</button></div>
+  </form>
+  <div class="presets" id="presets">
+    <button type="button" data-p="30">Last 30 days</button>
+    <button type="button" data-p="wy">This water year</button>
+    <button type="button" data-p="365">Last 12 months</button>
+    <button type="button" data-p="rain">Full rain record (2003 on)</button>
+    <button type="button" data-p="all">Full flow record (1956 on)</button>
+  </div>
+  <details><summary>Optional USGS API key</summary>
+    <p class="note" style="color:var(--lime)">Without a key the API allows a limited number of requests per hour. A free key from <a style="color:var(--lime)" href="https://api.waterdata.usgs.gov/signup/">api.waterdata.usgs.gov/signup</a> raises that. It is saved only in this browser.</p>
+    <input id="key" type="password" autocomplete="off" placeholder="Paste API key" style="max-width:420px">
+  </details>
+  <div id="status" role="status" aria-live="polite"></div>
+</div></header>
+
+<main>
+<section class="band"><div class="wrap">
+  <h2 id="ctitle">Rainfall and flow</h2>
+  <div class="figs" id="figs"></div>
+  <div class="tools">
+    <button type="button" id="csv" disabled>Download CSV</button>
+    <button type="button" id="xlsx" disabled>Download Excel</button>
+    <label><input type="checkbox" id="logy"> Log scale for flow</label>
+    <label><input type="checkbox" id="cum"> Show cumulative rain (resets Oct 1)</label>
+  </div>
+  <div id="chart"><div class="empty">Pick a date range and press Download data. The chart shows rainfall hanging from the top and flow below.</div></div>
+  <p class="note">Rain bars are totals for each day (or each 15 minutes) in inches; flow is daily mean (or instantaneous) discharge in cfs. Values in red in the data table are provisional: USGS has not approved them yet and they may change. Dates and times are Pacific time.</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap cols">
+  <div><h2>Water-year summary</h2><p class="note">Water year runs October 1 to September 30 and is named for the year it ends. The rain gauge has long gaps (notably 2021 to 2025), so check the days-of-data column before comparing totals. Years cut off by the date range are partial.</p><div class="scroll"><table id="wy"></table></div></div>
+  <div><h2>Data</h2><p class="note" id="dnote">Most recent rows first. The download has every row.</p><div class="scroll"><table id="tbl"></table></div></div>
+</div></section>
+</main>
+
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+{
+const API='https://api.waterdata.usgs.gov/ogcapi/v1/collections/';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fmt=(v,d=2)=>v==null||isNaN(v)?'':Number(v).toFixed(d);
+const pac=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+const toPac=iso=>{const p=Object.fromEntries(pac.formatToParts(new Date(iso)).map(x=>[x.type,x.value]));return `${p.year}-${p.month}-${p.day} ${p.hour==='24'?'00':p.hour}:${p.minute}`};
+const wyOf=s=>{const y=+s.slice(0,4),m=+s.slice(5,7);return m>=10?y+1:y};
+let rows=[],meta={},kind='daily';
+
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+$('site').value=store.get('ug_site')||'12118400';
+$('key').value=store.get('ug_key')||'';
+$('kind').value='daily';
+function preset(p){
+  const t=new Date(),e=ymd(t);let s;
+  if(p==='wy'){const y=t.getMonth()>=9?t.getFullYear():t.getFullYear()-1;s=`${y}-10-01`}
+  else if(p==='rain')s='2003-10-01';
+  else if(p==='all')s='1956-07-01';
+  else{const d=new Date(t);d.setDate(d.getDate()-(+p));s=ymd(d)}
+  if((p==='rain'||p==='all')&&$('kind').value==='cont'){$('kind').value='daily'}
+  $('start').value=s;$('end').value=e;
+}
+preset('wy');
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(b){preset(b.dataset.p);$('f').requestSubmit()}});
+
+function status(msg,err){$('status').textContent=msg;$('status').className=err?'err':''}
+
+async function getAll(url){
+  const key=$('key').value.trim();
+  let out=[],next=url+(key?'&api_key='+encodeURIComponent(key):''),page=0;
+  while(next){
+    const r=await fetch(next);
+    if(!r.ok){let m='';try{m=(await r.json()).description||''}catch(e){}
+      if(r.status===429)throw new Error('USGS rate limit reached. Wait a while, or add a free API key below.');
+      throw new Error(`USGS returned ${r.status}. ${m}`)}
+    const j=await r.json();out=out.concat(j.features||[]);page++;
+    status(`Downloading… ${out.length.toLocaleString()} values received`);
+    const n=(j.links||[]).find(l=>l.rel==='next');
+    next=n?n.href+(key&&!n.href.includes('api_key=')?'&api_key='+encodeURIComponent(key):''):null;
+    if(page>400)break;
+  }
+  return out;
+}
+
+async function run(ev){
+  ev&&ev.preventDefault();
+  const site=$('site').value.trim().replace(/^USGS-/i,'');
+  const s=$('start').value,e=$('end').value;kind=$('kind').value;
+  if(!/^\d{8,15}$/.test(site))return status('Enter a USGS site number of 8 to 15 digits.',true);
+  if(!s||!e||s>e)return status('Pick a start date on or before the end date.',true);
+  if(kind==='cont'&&(new Date(e)-new Date(s))/864e5>740)return status('15-minute data is limited to 2 years per download here. Shorten the range or use daily data.',true);
+  store.set('ug_site',site);store.set('ug_key',$('key').value.trim());store.set('ug_kind',kind);store.set('ug_start',s);store.set('ug_end',e);
+  $('go').disabled=true;status('Looking up the gauge…');
+  try{
+    const loc=await fetch(`${API}monitoring-locations/items/USGS-${site}?f=json`).then(r=>r.ok?r.json():null).catch(()=>null);
+    meta={site,name:loc?.properties?.monitoring_location_name||`USGS ${site}`,area:loc?.properties?.drainage_area};
+    const base=`monitoring_location_id=USGS-${site}&skipGeometry=true&properties=time,value,approval_status,qualifier&f=json`;
+    let q,ta,tb;
+    if(kind==='daily'){
+      q=(p,st)=>`${API}daily/items?${base}&parameter_code=${p}&statistic_id=${st}&time=${s}/${e}&limit=50000`;
+      [ta,tb]=await Promise.all([getAll(q('00060','00003')),getAll(q('00045','00006'))]);
+    }else{
+      // pad by a day so the Pacific-time window is covered, then trim
+      const s0=new Date(s+'T00:00:00Z');s0.setUTCDate(s0.getUTCDate()-1);
+      const e0=new Date(e+'T00:00:00Z');e0.setUTCDate(e0.getUTCDate()+2);
+      const t=`${s0.toISOString().slice(0,19)}Z/${e0.toISOString().slice(0,19)}Z`;
+      q=p=>`${API}continuous/items?${base}&parameter_code=${p}&time=${t}&limit=10000`;
+      ta=await getAll(q('00060'));tb=await getAll(q('00045'));
+    }
+    const m=new Map();
+    const put=(fs,k)=>fs.forEach(f=>{const p=f.properties;const t=kind==='daily'?p.time.slice(0,10):toPac(p.time);
+      if(kind==='cont'&&(t.slice(0,10)<s||t.slice(0,10)>e))return;
+      const r=m.get(t)||{t};r[k]=p.value==null?null:+p.value;if(p.approval_status!=='Approved')r[k+'P']=1;if(p.qualifier)r[k+'Q']=[].concat(p.qualifier).join(' ');m.set(t,r)});
+    put(ta,'q');put(tb,'p');
+    rows=[...m.values()].sort((a,b)=>a.t<b.t?-1:1);
+    // trailing 3-day rain (daily) and cumulative water-year rain
+    let cum=0,wy=null;
+    rows.forEach((r,i)=>{
+      const w=wyOf(r.t);if(w!==wy){wy=w;cum=0}
+      if(r.p!=null)cum+=r.p;r.c=cum;
+      if(kind==='daily'&&i>=2){const a=rows.slice(i-2,i+1);const ok=a.every(x=>x.p!=null)&&(Date.parse(r.t)-Date.parse(a[0].t))===2*864e5;r.p3=ok?a.reduce((x,y)=>x+y.p,0):null}
+    });
+    if(!rows.length){status('No flow or rainfall values were found for that gauge and date range.',true);draw();return}
+    status(`Loaded ${rows.length.toLocaleString()} ${kind==='daily'?'days':'readings'}: ${ta.length.toLocaleString()} flow and ${tb.length.toLocaleString()} rainfall values.`);
+    draw();
+  }catch(err){status((err.message||String(err))+(err instanceof TypeError?' Check your internet connection.':''),true)}
+  finally{$('go').disabled=false}
+}
+$('f').addEventListener('submit',run);
+run();
+
+function draw(){
+  const has=rows.length>0;['csv','xlsx'].forEach(id=>$(id).disabled=!has);
+  $('ctitle').textContent=has?`${meta.name}`:'Rainfall and flow';
+  if(!has){$('figs').innerHTML='';$('wy').innerHTML='';$('tbl').innerHTML='';return}
+  const q=rows.filter(r=>r.q!=null),p=rows.filter(r=>r.p!=null);
+  const qmax=q.reduce((a,r)=>!a||r.q>a.q?r:a,null),pmax=p.reduce((a,r)=>!a||r.p>a.p?r:a,null);
+  const p3max=rows.reduce((a,r)=>r.p3!=null&&(!a||r.p3>a.p3)?r:a,null);
+  const tot=p.reduce((a,r)=>a+r.p,0),mean=q.length?q.reduce((a,r)=>a+r.q,0)/q.length:null;
+  const u=kind==='daily'?'day':'15 min';
+  const f=[[qmax?fmt(qmax.q,qmax.q<100?1:0)+' cfs':'none',`Peak ${kind==='daily'?'daily mean ':''}flow${qmax?', '+qmax.t:''}`],
+    [mean!=null?fmt(mean,1)+' cfs':'none','Mean flow over the range'],
+    [fmt(tot,2)+' in','Total rainfall over the range'],
+    [pmax?fmt(pmax.p,2)+' in':'none',`Wettest ${u}${pmax?', '+pmax.t:''}`]];
+  if(p3max)f.push([fmt(p3max.p3,2)+' in',`Wettest 3 days, ending ${p3max.t}`]);
+  $('figs').innerHTML=f.map(([a,b])=>`<div><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('');
+  plot();wytable();table();
+}
+
+function plot(){
+  if(!window.Plotly){$('chart').innerHTML='<div class="empty">The chart library could not load (no internet?). The tables and downloads still work.</div>';return}
+  const cs=getComputedStyle(document.body),ink=cs.color,line=getComputedStyle($('figs')).borderTopColor;
+  const rain=getComputedStyle(document.documentElement).getPropertyValue('--rain').trim();
+  const dark=matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='light'||document.documentElement.dataset.theme==='dark';
+  const rc=dark?'#79a8f5':'#2f6fd6',fc=dark?'#7fd6c2':'#0a5c4f';
+  const x=rows.map(r=>r.t);
+  const tr=[{x,y:rows.map(r=>r.p),type:'bar',name:'Rainfall (in)',marker:{color:rc},yaxis:'y2',hovertemplate:'%{x}<br>%{y:.2f} in<extra>Rain</extra>'},
+    {x,y:rows.map(r=>r.q),type:'scattergl',mode:'lines',name:'Flow (cfs)',line:{color:fc,width:1.5},hovertemplate:'%{x}<br>%{y} cfs<extra>Flow</extra>'}];
+  if($('cum').checked)tr.push({x,y:rows.map(r=>r.c),type:'scatter',mode:'lines',name:'Cumulative rain since Oct 1 or range start (in)',line:{color:'#ff6f59',width:1.5},yaxis:'y3',hovertemplate:'%{x}<br>%{y:.2f} in<extra>WY rain</extra>'});
+  const ax={gridcolor:line,zerolinecolor:line,color:ink};
+  const lay={margin:{l:60,r:$('cum').checked?60:20,t:10,b:40},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,sans-serif',color:ink,size:13},
+    showlegend:true,legend:{orientation:'h',y:-0.12},bargap:0,hovermode:'x unified',
+    xaxis:{...ax,type:'date',anchor:'y'},
+    yaxis:{...ax,domain:[0,0.66],title:{text:'Flow (cfs)'},type:$('logy').checked?'log':'linear',rangemode:'tozero'},
+    yaxis2:{...ax,domain:[0.72,1],title:{text:'Rain (in)'},autorange:'reversed',rangemode:'tozero'},
+    yaxis3:{...ax,overlaying:'y',side:'right',title:{text:'Cum. rain (in)'},showgrid:false,rangemode:'tozero'}};
+  const ch=$('chart');if(!ch.data)ch.innerHTML='';
+  Plotly.react($('chart'),tr,lay,{responsive:true,displaylogo:false,toImageButtonOptions:{filename:`USGS-${meta.site}-flow-rain`}});
+}
+$('logy').addEventListener('change',()=>rows.length&&plot());
+$('cum').addEventListener('change',()=>rows.length&&plot());
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>rows.length&&plot());
+
+function wytable(){
+  const g=new Map();
+  rows.forEach(r=>{const w=wyOf(r.t);const o=g.get(w)||{w,p:0,pn:0,qn:0,qs:0,qm:null,qd:'',pm:null,pd:'',p3:null};
+    if(r.p!=null){o.p+=r.p;o.pn++;if(o.pm==null||r.p>o.pm){o.pm=r.p;o.pd=r.t}}
+    if(r.q!=null){o.qn++;o.qs+=r.q;if(o.qm==null||r.q>o.qm){o.qm=r.q;o.qd=r.t}}
+    if(r.p3!=null&&(o.p3==null||r.p3>o.p3))o.p3=r.p3;g.set(w,o)});
+  const L=[...g.values()].sort((a,b)=>b.w-a.w);
+  $('wy').innerHTML='<thead><tr><th>Water year</th><th>Rain (in)</th><th>Days of rain data</th><th>Max day rain</th><th>Max 3-day rain</th><th>Peak flow (cfs)</th><th>Peak date</th><th>Mean flow</th></tr></thead><tbody>'+
+    L.map(o=>`<tr><td>${o.w}</td><td>${o.pn?fmt(o.p):''}</td><td>${o.pn}</td><td>${fmt(o.pm)}</td><td>${fmt(o.p3)}</td><td>${fmt(o.qm,o.qm<100?1:0)}</td><td>${esc(o.qd.slice(0,10))}</td><td>${o.qn?fmt(o.qs/o.qn,1):''}</td></tr>`).join('')+'</tbody>';
+}
+
+function table(){
+  const R=rows.slice(-500).reverse(),d=kind==='daily';
+  $('dnote').textContent=`${rows.length>500?'Latest 500 of '+rows.length.toLocaleString()+' rows, most recent first':'Most recent first'}. The download has every row.`;
+  $('tbl').innerHTML=`<thead><tr><th>${d?'Date':'Time (Pacific)'}</th><th>Flow (cfs)</th><th>Rain (in)</th>${d?'<th>3-day rain</th>':''}<th>Cum. rain</th></tr></thead><tbody>`+
+    R.map(r=>`<tr><td>${esc(r.t)}</td><td class="${r.qP?'prov':''}">${r.q??''}</td><td class="${r.pP?'prov':''}">${r.p==null?'':fmt(r.p)}</td>${d?`<td>${fmt(r.p3)}</td>`:''}<td>${fmt(r.c)}</td></tr>`).join('')+'</tbody>';
+}
+
+function sheet(){
+  const d=kind==='daily';
+  const head=[d?'Date':'Time (Pacific)','Flow (cfs)','Flow status','Rainfall (in)','Rain status',...(d?['3-day rainfall (in)']:[]),'Cumulative rain since Oct 1 or range start (in)'];
+  const body=rows.map(r=>[r.t,r.q??'',r.q==null?'':(r.qP?'Provisional':'Approved')+(r.qQ?' '+r.qQ:''),r.p??'',r.p==null?'':(r.pP?'Provisional':'Approved')+(r.pQ?' '+r.pQ:''),...(d?[r.p3==null?'':+r.p3.toFixed(2)]:[]),+r.c.toFixed(2)]);
+  return {head,body};
+}
+const fname=ext=>`USGS-${meta.site}-${kind==='daily'?'daily':'15min'}-${$('start').value}-to-${$('end').value}.${ext}`;
+function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+$('csv').addEventListener('click',()=>{const {head,body}=sheet();
+  const c=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v;
+  const txt=[`# ${meta.name} (USGS-${meta.site}); source: USGS Water Data API; downloaded ${new Date().toLocaleString()}`,head.map(c).join(','),...body.map(r=>r.map(c).join(','))].join('\r\n');
+  save(new Blob([txt],{type:'text/csv'}),fname('csv'))});
+$('xlsx').addEventListener('click',()=>{
+  if(!window.XLSX)return status('The Excel library could not load. Use Download CSV instead.',true);
+  const {head,body}=sheet();
+  const aoa=[[`${meta.name} - USGS-${meta.site}`],[`Source: USGS Water Data API, downloaded ${new Date().toLocaleString()}`],[],head,
+    ...body.map(r=>kind==='daily'?[new Date(r[0]+'T00:00:00'),...r.slice(1)]:r)];
+  const ws=XLSX.utils.aoa_to_sheet(aoa,{cellDates:true,dateNF:'yyyy-mm-dd'});ws['!cols']=head.map((h,i)=>({wch:i===0?16:14}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,kind==='daily'?'daily-data':'15-min-data');
+  const wyRows=[...$('wy').querySelectorAll('tr')].map(tr=>[...tr.cells].map((td,i)=>{const t=td.textContent;return i===6||isNaN(t)||t===''?t:+t}));
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(wyRows),'water-year-summary');
+  XLSX.writeFile(wb,fname('xlsx'))});
+}
+</script>
+</body>
+</html>
