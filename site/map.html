@@ -52,7 +52,7 @@ h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
 <header class="band"><div class="wrap">
   <nav><a href="./">Flow and rainfall at the USGS gauge</a><a href="rain.html">Rainfall comparison</a><a href="map.html" aria-current="page">Map</a></nav>
   <h1>Ravens Corner study area</h1>
-  <p class="sub">The site (King County parcel 3022079009), Rock Creek from its headwaters to the Cedar River, its basin above the gauge, lidar terrain, the USGS flow and rain gauge, and the two CoCoRaHS rain gauges.</p>
+  <p class="sub">The site (King County parcel 3022079009), Rock Creek from its headwaters to the Cedar River, its basin above the gauge, lidar terrain, the USGS flow and rain gauge, King County's Ravensdale weather station, and the two CoCoRaHS rain gauges.</p>
 </div></header>
 
 <div id="map" role="region" aria-label="Map of the study area"></div>
@@ -78,6 +78,8 @@ const GAUGES=[
    html:'Streamflow since 1956, rainfall since 2003.<br>Elevation about 560 ft; drainage area 11.2 sq mi.<br><a href="./">Flow and rainfall data</a> · <a href="https://waterdata.usgs.gov/monitoring-location/USGS-12118400/">USGS page</a>'},
   {id:'298',dir:'left',short:'WA-KG-298 (Maple Valley)',name:'WA-KG-298 Maple Valley 1.5 S',kind:'Rain gauge (CoCoRaHS)',lat:47.379516,lon:-122.02289,color:'#e07b00',
    html:'Daily readings since Oct 2022. Elevation 519 ft.<br><a href="rain.html">Rainfall comparison</a> · <a href="https://dex.cocorahs.org/stations/WA-KG-298">CoCoRaHS page</a>'},
+  {id:'rav',dir:'left',short:'RAV_WS (King County)',name:'RAV_WS Ravensdale Weather Station',kind:'Rain gauge and weather station (King County)',lat:47.35422,lon:-121.98984,color:'#2a9d3a',
+   html:'Daily rainfall since Dec 2023, plus air temperature, pressure and solar radiation.<br><a href="rain.html">Rainfall comparison</a> · <a href="https://green2.kingcounty.gov/hydrology/GaugeSite.aspx?G_ID=2279">King County page</a>'},
   {id:'328',short:'WA-KG-328 (Black Diamond)',name:'WA-KG-328 Black Diamond 5.5 E',kind:'Rain gauge (CoCoRaHS)',lat:47.317088,lon:-121.893743,color:'#a63d9a',
    html:'Daily readings since Jan 2026.<br><a href="rain.html">Rainfall comparison</a> · <a href="https://dex.cocorahs.org/stations/WA-KG-328">CoCoRaHS page</a>'}
 ];

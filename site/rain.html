@@ -65,8 +65,8 @@ td small{color:var(--mute)}
 <body>
 <header class="band"><div class="wrap">
   <nav><a href="./">Flow and rainfall at the USGS gauge</a><a href="rain.html" aria-current="page">Rainfall comparison</a><a href="map.html">Map</a></nav>
-  <h1>Rainfall at three gauges</h1>
-  <p class="sub">Daily rainfall at USGS 12118400 (Rock Creek at Hwy 516) overlaid with the CoCoRaHS volunteer gauges <a href="https://dex.cocorahs.org/stations/WA-KG-298">WA-KG-298 Maple Valley 1.5 S</a> and <a href="https://dex.cocorahs.org/stations/WA-KG-328">WA-KG-328 Black Diamond 5.5 E</a>.</p>
+  <h1>Rainfall at four gauges</h1>
+  <p class="sub">Daily rainfall at USGS 12118400 (Rock Creek at Hwy 516) overlaid with King County's <a href="https://green2.kingcounty.gov/hydrology/GaugeSite.aspx?G_ID=2279">Ravensdale Weather Station (RAV_WS)</a> and the CoCoRaHS volunteer gauges <a href="https://dex.cocorahs.org/stations/WA-KG-298">WA-KG-298 Maple Valley 1.5 S</a> and <a href="https://dex.cocorahs.org/stations/WA-KG-328">WA-KG-328 Black Diamond 5.5 E</a>.</p>
   <form id="f">
     <div><label for="usgs">USGS site number</label><input id="usgs" value="12118400" inputmode="numeric" autocomplete="off"></div>
     <div><label for="coco">CoCoRaHS stations (comma separated)</label><input id="coco" value="WA-KG-298, WA-KG-328" autocomplete="off"></div>
@@ -80,6 +80,7 @@ td small{color:var(--mute)}
     <button type="button" data-p="365">Last 12 months</button>
     <button type="button" data-p="2022">Since Oct 2022 (Maple Valley start)</button>
   </div>
+  <label class="chk"><input type="checkbox" id="kc" checked> Include King County's Ravensdale Weather Station (RAV_WS, daily since Dec 2023, refreshed every 6 hours)</label>
   <label class="chk"><input type="checkbox" id="shift" checked> Assign each CoCoRaHS morning reading to the previous day, to line up with USGS calendar-day totals</label>
   <div id="status" role="status" aria-live="polite"></div>
 </div></header>
@@ -94,7 +95,7 @@ td small{color:var(--mute)}
     <button type="button" id="xlsx" disabled>Download Excel</button>
   </div>
   <div id="chart"><div class="empty">Pick a date range and press Download rainfall.</div></div>
-  <p class="note">Top: cumulative rain from the start of the range. Gaps in a gauge's record show as flat stretches, so turn on <em>shared days only</em> to compare like with like. Bottom: daily totals. CoCoRaHS observers read their gauge each morning (about 7 AM), so a reading covers roughly the previous 24 hours. USGS totals run midnight to midnight. A trace (T) counts as 0. Multi-day CoCoRaHS reports (observer away) are added to cumulative totals on their end date and drawn as hollow bars.</p>
+  <p class="note">Top: cumulative rain from the start of the range. Gaps in a gauge's record show as flat stretches, so turn on <em>shared days only</em> to compare like with like. Bottom: daily totals. CoCoRaHS observers read their gauge each morning (about 7 AM), so a reading covers roughly the previous 24 hours. USGS and King County totals run midnight to midnight. A trace (T) counts as 0. Multi-day CoCoRaHS reports (observer away) are added to cumulative totals on their end date and drawn as hollow bars.</p>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
@@ -110,7 +111,7 @@ td small{color:var(--mute)}
 {
 const API='https://api.waterdata.usgs.gov/ogcapi/v1/collections/';
 const COCO='https://data.cocorahs.org/export/exportreports.aspx?dtf=1&Format=CSV&ReportDateType=reportdate&TimesInGMT=False';
-const COLORS=['#2f6fd6','#e07b00','#a63d9a','#2a9d3a','#c0392b'];
+const COLORS=['#2f6fd6','#2a9d3a','#e07b00','#a63d9a','#c0392b'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -141,6 +142,11 @@ async function usgs(site,s,e){
   const d=new Map();out.forEach(f=>{const p=f.properties;if(p.value!=null)d.set(p.time.slice(0,10),+p.value)});
   return {id:`USGS ${site}`,name:name||`USGS ${site}`,src:'USGS',d,multi:[]};
 }
+async function kcRav(s,e){
+  const r=await fetch('data/rav_ws_daily.csv',{cache:'no-cache'});if(!r.ok)throw new Error('King County RAV_WS data is not available right now.');
+  const d=new Map();(await r.text()).trim().split(/\r?\n/).slice(1).forEach(l=>{const [day,v]=l.split(',');if(day>=s&&day<=e&&v!==''&&!isNaN(+v))d.set(day,+v)});
+  return {id:'RAV_WS',name:'RAV_WS Ravensdale Weather Station (King County)',src:'King County',d,multi:[]};
+}
 function csvRows(t){const L=t.trim().split(/\r?\n/);const h=L.shift().split(',').map(x=>x.trim());return L.filter(Boolean).map(l=>{const c=l.split(',').map(x=>x.trim());return Object.fromEntries(h.map((k,i)=>[k,c[i]]))})}
 const amt=v=>v==='T'?0:(v===''||v==null||v==='NA'||isNaN(+v)?null:+v);
 async function coco(st,s,e,shift){
@@ -165,7 +171,7 @@ async function run(ev){
   store.set('rc_usgs',site);store.set('rc_coco',cs.join(', '));store.set('rc_start',s);store.set('rc_end',e);
   $('go').disabled=true;status('Downloading rainfall…');
   try{
-    const jobs=[...(site?[usgs(site,s,e)]:[]),...cs.map(c=>coco(c,s,e,shift))];
+    const jobs=[...(site?[usgs(site,s,e)]:[]),...($('kc').checked?[kcRav(s,e)]:[]),...cs.map(c=>coco(c,s,e,shift))];
     const res=await Promise.allSettled(jobs);
     const bad=res.filter(r=>r.status==='rejected');
     S=res.filter(r=>r.status==='fulfilled').map(r=>r.value);
@@ -227,7 +233,7 @@ function sheet(){
   const body=days.map(d=>[d,...S.map(x=>x.d.has(d)?x.d.get(d):''),...S.filter(x=>x.multi.length).map(x=>{const m=x.multi.filter(z=>z.end===d);return m.length?+m.reduce((a,z)=>a+z.a,0).toFixed(2):''})]);
   return {head,body};
 }
-const note=()=>`Sources: USGS Water Data API; CoCoRaHS (data.cocorahs.org). CoCoRaHS readings ${range.shift?'assigned to the day before the morning observation':'on their observation date'}. Downloaded ${new Date().toLocaleString()}.`;
+const note=()=>`Sources: USGS Water Data API; King County Hydrologic Information Center (RAV_WS); CoCoRaHS (data.cocorahs.org). CoCoRaHS readings ${range.shift?'assigned to the day before the morning observation':'on their observation date'}. Downloaded ${new Date().toLocaleString()}.`;
 const fname=ext=>`rainfall-comparison-${range.s}-to-${range.e}.${ext}`;
 function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 $('csv').addEventListener('click',()=>{const {head,body}=sheet();const c=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v;

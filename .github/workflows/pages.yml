@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: "15 */6 * * *"   # every 6 hours, to pick up new King County RAV_WS rainfall
 
 permissions:
   contents: read
@@ -33,6 +35,11 @@ jobs:
         run: |
           pip install numpy pillow tifffile shapely matplotlib requests
           python scripts/build_terrain.py
+      - name: Download King County RAV_WS rainfall
+        run: |
+          pip install requests beautifulsoup4
+          python scripts/fetch_kc_precip.py
+        continue-on-error: true
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
