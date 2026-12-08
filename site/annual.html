@@ -82,8 +82,8 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
   <div id="hydro"></div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
-  <h2>Mean annual flow</h2>
-  <p class="note">Bars show each water year's mean flow: orange for WY1957 to WY1962, blue for WY2002 on. The dashed line is the median of all the complete water years. The current water year is shown hatched because it's only partly through.</p>
+  <h2>Annual flow volume</h2>
+  <p class="note">Bars show each water year's total flow volume in acre-feet: orange for WY1957 to WY1962, blue for WY2002 on. The dashed line is the median of all the complete water years. The current water year is shown hatched because it's only partly through.</p>
   <div id="bars"></div>
   <div class="tools"><button type="button" id="csv">Download CSV</button></div>
   <div class="scroll"><table id="tbl"></table></div>
@@ -129,17 +129,18 @@ function draw(){
   Plotly.react('hydro',tr,Object.assign(layout('Daily mean flow (cfs)',log?{type:'log'}:{rangemode:'tozero'}),{xaxis:{type:'date',range:['1999-10-01','2000-09-30'],tickformat:'%b',dtick:'M1',gridcolor:grid,tickfont:{color:mute}}}),cfg);
 }
 function bars(){
-  const c=comp(),med=median(c.map(w=>w.mean)),mo=median(c.filter(w=>per(w.wy)==='old').map(w=>w.mean)),mn=median(c.filter(w=>per(w.wy)==='new').map(w=>w.mean));
+  const c=comp(),med=median(c.map(w=>w.mean)),mv=median(c.map(w=>w.vol)),mo=median(c.filter(w=>per(w.wy)==='old').map(w=>w.mean)),mn=median(c.filter(w=>per(w.wy)==='new').map(w=>w.mean));
   const col=w=>w.complete?PER[per(w.wy)].col:CUR;
-  Plotly.react('bars',[{x:years.map(w=>String(w.wy)),y:years.map(w=>w.mean),type:'bar',marker:{color:years.map(col),pattern:{shape:years.map(w=>w.complete?'':'/'),fgcolor:dark?'#191919':'#ffffff'}},
-      text:years.map(w=>w.mean.toFixed(1)),textposition:'outside',textfont:{color:ink,size:11},cliponaxis:false,
-      customdata:years.map(w=>[w.days,Math.round(w.vol)]),hovertemplate:'WY%{x}<br>Mean %{y:.1f} cfs<br>%{customdata[1]:,} acre-ft from %{customdata[0]} days<extra></extra>'}],
-    Object.assign(layout('Mean annual flow (cfs)',{rangemode:'tozero'}),{showlegend:false,bargap:.3,xaxis:{type:'category',tickangle:-60,tickfont:{color:ink,size:11},title:{text:'Water year',font:{color:mute}}},
-      shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:med,y1:med,line:{color:ink,width:2,dash:'dash'}}],
-      margin:{l:64,r:16,t:34,b:84},annotations:[{xref:'paper',yref:'paper',x:1,y:1.02,yanchor:'bottom',xanchor:'right',showarrow:false,text:`Dashed line: median annual flow ${med.toFixed(1)} cfs (${c.length} complete water years)`,font:{color:ink,size:13}}]}),cfg);
-  $('figs').innerHTML=`<div><b>${med.toFixed(1)} cfs</b><span>Median annual flow, all ${c.length} complete water years</span></div>`+
-    `<div><b>${mo.toFixed(1)} cfs</b><span>Median, WY1957 to WY1962</span></div><div><b>${mn.toFixed(1)} cfs</b><span>Median, WY2002 to WY${Math.max(...c.map(w=>w.wy))}</span></div>`+
-    years.filter(w=>!w.complete).map(w=>`<div><b>${w.mean.toFixed(1)} cfs</b><span>WY${w.wy} so far (${w.days} days)</span></div>`).join('');
+  Plotly.react('bars',[{x:years.map(w=>String(w.wy)),y:years.map(w=>w.vol),type:'bar',marker:{color:years.map(col),pattern:{shape:years.map(w=>w.complete?'':'/'),fgcolor:dark?'#191919':'#ffffff'}},
+      text:years.map(w=>Math.round(w.vol/100)/10+'k'),textposition:'outside',textfont:{color:ink,size:11},cliponaxis:false,
+      customdata:years.map(w=>[w.days,w.mean]),hovertemplate:'WY%{x}<br>%{y:,.0f} acre-ft from %{customdata[0]} days<br>Mean %{customdata[1]:.1f} cfs<extra></extra>'}],
+    Object.assign(layout('Annual flow volume (acre-ft)',{rangemode:'tozero',tickformat:',.0f'}),{showlegend:false,bargap:.3,xaxis:{type:'category',tickangle:-60,tickfont:{color:ink,size:11},title:{text:'Water year',font:{color:mute}}},
+      shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:mv,y1:mv,line:{color:ink,width:2,dash:'dash'}}],
+      margin:{l:64,r:16,t:34,b:84},annotations:[{xref:'paper',yref:'paper',x:1,y:1.02,yanchor:'bottom',xanchor:'right',showarrow:false,text:`Dashed line: median annual flow ${Math.round(mv).toLocaleString()} acre-ft (${c.length} complete water years)`,font:{color:ink,size:13}}]}),cfg);
+  const af=v=>Math.round(v).toLocaleString()+' acre-ft',vo=median(c.filter(w=>per(w.wy)==='old').map(w=>w.vol)),vn=median(c.filter(w=>per(w.wy)==='new').map(w=>w.vol));
+  $('figs').innerHTML=`<div><b>${af(mv)}</b><span>Median annual flow, all ${c.length} complete water years (${med.toFixed(1)} cfs mean flow)</span></div>`+
+    `<div><b>${af(vo)}</b><span>Median, WY1957 to WY1962 (${mo.toFixed(1)} cfs)</span></div><div><b>${af(vn)}</b><span>Median, WY2002 to WY${Math.max(...c.map(w=>w.wy))} (${mn.toFixed(1)} cfs)</span></div>`+
+    years.filter(w=>!w.complete).map(w=>`<div><b>${af(w.vol)}</b><span>WY${w.wy} so far (${w.days} days)</span></div>`).join('');
   $('tbl').innerHTML='<tr><th>Water year</th><th>Days</th><th>Mean flow (cfs)</th><th>Volume (acre-ft)</th><th>Peak daily (cfs)</th><th>Lowest daily (cfs)</th><th>Provisional days</th></tr>'+
     years.map(w=>`<tr><td>WY${w.wy}${w.complete?'':' (to date)'}</td><td>${w.days}</td><td>${w.mean.toFixed(2)}</td><td>${Math.round(w.vol).toLocaleString()}</td><td>${w.max.toFixed(1)}</td><td>${w.min.toFixed(2)}</td><td>${w.prov}</td></tr>`).join('')+
     `<tr><td><b>Median, all complete years</b></td><td></td><td><b>${med.toFixed(2)}</b></td><td><b>${Math.round(median(c.map(w=>w.vol))).toLocaleString()}</b></td><td></td><td></td><td></td></tr>`;
