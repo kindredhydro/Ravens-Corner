@@ -69,11 +69,11 @@ const ROCK=[[-122.01653,47.38202],[-122.01655,47.38191],[-122.01689,47.38173],[-
 const PARCEL=[[-121.96789,47.35745],[-121.97142,47.3577],[-121.9736,47.35774],[-121.97397,47.35769],[-121.97409,47.35758],[-121.97414,47.35551],[-121.97255,47.35589],[-121.97088,47.35611],[-121.96937,47.35616],[-121.96938,47.3561],[-121.96787,47.35602],[-121.96789,47.35745]];
 const ll=c=>c.map(p=>[p[1],p[0]]);
 const GAUGES=[
-  {id:'usgs',name:'USGS 12118400 Rock Creek at Hwy 516',kind:'Flow and rain gauge (USGS)',lat:47.36232,lon:-122.01095,color:'#0a5c4f',
+  {id:'usgs',short:'USGS gauge 12118400',name:'USGS 12118400 Rock Creek at Hwy 516',kind:'Flow and rain gauge (USGS)',lat:47.36232,lon:-122.01095,color:'#0a5c4f',
    html:'Streamflow since 1956, rainfall since 2003.<br>Elevation about 560 ft; drainage area 11.2 sq mi.<br><a href="./">Flow and rainfall data</a> · <a href="https://waterdata.usgs.gov/monitoring-location/USGS-12118400/">USGS page</a>'},
-  {id:'298',name:'WA-KG-298 Maple Valley 1.5 S',kind:'Rain gauge (CoCoRaHS)',lat:47.379516,lon:-122.02289,color:'#e07b00',
+  {id:'298',short:'WA-KG-298 (Maple Valley)',name:'WA-KG-298 Maple Valley 1.5 S',kind:'Rain gauge (CoCoRaHS)',lat:47.379516,lon:-122.02289,color:'#e07b00',
    html:'Daily readings since Oct 2022. Elevation 519 ft.<br><a href="rain.html">Rainfall comparison</a> · <a href="https://dex.cocorahs.org/stations/WA-KG-298">CoCoRaHS page</a>'},
-  {id:'328',name:'WA-KG-328 Black Diamond 5.5 E',kind:'Rain gauge (CoCoRaHS)',lat:47.317088,lon:-121.893743,color:'#a63d9a',
+  {id:'328',short:'WA-KG-328 (Black Diamond)',name:'WA-KG-328 Black Diamond 5.5 E',kind:'Rain gauge (CoCoRaHS)',lat:47.317088,lon:-121.893743,color:'#a63d9a',
    html:'Daily readings since Jan 2026.<br><a href="rain.html">Rainfall comparison</a> · <a href="https://dex.cocorahs.org/stations/WA-KG-328">CoCoRaHS page</a>'}
 ];
 const list=document.getElementById('list');
@@ -97,7 +97,7 @@ items.push({layer:site,name:'Ravens Corner site',kind:'King County parcel 312207
 GAUGES.forEach(g=>{
   const m=L.circleMarker([g.lat,g.lon],{radius:9,color:'#fff',weight:2,fillColor:g.color,fillOpacity:1}).addTo(map)
     .bindPopup(`<b>${g.name}</b><br><i>${g.kind}</i><br>${g.html}`)
-    .bindTooltip(g.name.split(' ').slice(0,2).join(' ').replace('USGS 12118400','USGS gauge'),{permanent:true,direction:'right',offset:[10,0],className:'lbl'});
+    .bindTooltip(g.short,{permanent:true,direction:'right',offset:[10,0],className:'lbl'});
   items.push({layer:m,name:g.name,kind:g.kind,sw:'',color:g.color});
 });
 map.fitBounds(L.featureGroup(items.map(i=>i.layer)).getBounds(),{padding:[30,30]});
@@ -107,7 +107,7 @@ list.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
   it.layer.openPopup();document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'})});
 const c=site.getBounds().getCenter();
 const mi=g=>(map.distance(c,[g.lat,g.lon])/1609.34).toFixed(1);
-document.getElementById('dist').textContent='Straight-line distance from the site: '+GAUGES.map(g=>`${g.name.split(' ')[0]==='USGS'?'USGS gauge':g.name.split(' ')[0]} ${mi(g)} mi`).join(', ')+'.';
+document.getElementById('dist').textContent='Straight-line distance from the site: '+GAUGES.map(g=>`${g.short} ${mi(g)} mi`).join(', ')+'.';
 }
 }
 </script>
