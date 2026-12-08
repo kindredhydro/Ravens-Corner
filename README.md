@@ -1,1 +1,27 @@
-# Ravens-Corner
+# Rock Creek flow and rainfall
+
+A one-page web app that downloads daily (or 15-minute) streamflow and rainfall for a USGS gauge
+from the [USGS Water Data API](https://api.waterdata.usgs.gov/) and shows them together, with a
+water-year summary and CSV/Excel downloads. It is set up for **USGS 12118400, Rock Creek at
+Highway 516 near Ravensdale, WA**, for the Ravens Corner floodplain study, but any USGS site
+number works.
+
+* `site/index.html` is the whole app. It runs in the browser and calls the USGS API directly,
+  so there is no server or build step. It also works opened straight from disk.
+* `.github/workflows/pages.yml` publishes `site/` to GitHub Pages on every push to `main`.
+
+## Publish on GitHub Pages
+
+1. Make the repository public (Settings → General → Danger Zone → Change visibility),
+   unless your plan allows Pages on private repositories.
+2. Settings → Pages → *Build and deployment* → Source: **GitHub Actions**.
+3. Re-run the *Publish to GitHub Pages* workflow (Actions tab), or push any change.
+
+## Data notes
+
+* Flow: parameter `00060`, daily mean (`00003`) or instantaneous 15-minute values.
+* Rain: parameter `00045`, daily sum (`00006`) or 15-minute increments. The rain gauge record
+  starts in WY 2004 and has long gaps, mostly 2021 to 2025.
+* Values USGS has not yet approved are flagged *Provisional* in the downloads.
+* An optional free USGS API key (pasted in the page, kept in that browser only) raises the
+  anonymous rate limit.
