@@ -72,7 +72,7 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
   <p class="sub">Does Rock Creek only reach high flows once enough rain has fallen in the water year to fill groundwater storage? Each point is a storm: the wettest few-day rain total, paired with the peak daily flow at USGS 12118400 from the day before to two days after.</p>
   <div class="ctl">
     <div><label for="ante">Rain before the storm, measured over</label><select id="ante"><option value="wy">The water year to date</option><option value="30">The previous 30 days</option><option value="60" selected>The previous 60 days</option><option value="90">The previous 90 days</option></select></div>
-    <div><label for="thr">Rain before the storm, threshold (in)</label><input id="thr" type="number" step="0.5" min="0" value="12"></div>
+    <div><label for="thr">Rain before the storm, threshold (in)</label><input id="thr" type="number" step="0.5" min="0" value="10"></div>
     <div><label for="win">Storm rain window</label><select id="win"><option value="1">1 day</option><option value="3">3 days</option><option value="5" selected>5 days</option></select></div>
     <div><label for="minp">Smallest storm counted (in)</label><input id="minp" type="number" step="0.25" min="0.25" value="1.5"></div>
     <div><label for="hiq">High flow (cfs)</label><input id="hiq" type="number" step="5" min="10" value="90"></div>
