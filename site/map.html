@@ -101,13 +101,15 @@ fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{
   const cont=L.layerGroup();let got=false;
   cont.on('add',()=>{if(got)return;got=true;fetch('terrain/contours.json').then(r=>r.json()).then(C=>{const rend=L.canvas({padding:.3,pane:'terrain'});
     C.forEach(([z,c])=>{const big=z%100===0;L.polyline(ll(c),{renderer:rend,color:'#6b3e1e',weight:big?1.5:.6,opacity:big?.9:.55,interactive:false}).addTo(cont)})})});
-  fetch('terrain/basin.json').then(r=>r.ok?r.json():null).then(b=>{if(!b)return;
-    const lb=L.polygon(ll(b.polygon),{color:'#7b2cbf',weight:2.5,fill:false}).addTo(map)
-      .bindPopup(`<b>Basin above the USGS gauge, from lidar</b><br>${b.areaSqMi.toFixed(2)} sq mi (USGS: 11.2; deck: 11.6)<br><small>${esc(b.method)}.${b.touchesEdge?' <b>It reaches the edge of the lidar area, so it may be cut off.</b>':''}</small>`);
-    ctl.addOverlay(lb,'Basin from lidar');
-    const o=L.circleMarker([b.outlet[1],b.outlet[0]],{radius:4,color:'#7b2cbf',weight:2,fillColor:'#fff',fillOpacity:1}).bindTooltip('Lidar outlet (gauge snapped to the channel)').addTo(map);
-    addItem({layer:lb,name:`Basin from lidar: ${b.areaSqMi.toFixed(2)} sq mi`,kind:'Delineated from the 20 ft lidar grid',sw:'line',color:'#7b2cbf'});
-  }).catch(()=>{});
+  [['basin.json','Basin from lidar, surface as mapped','#7b2cbf',null],['basin_burned.json','Basin from lidar, Rock Creek burned in','#1b998b','6 4']].forEach(([f,label,col,dash])=>
+  fetch('terrain/'+f).then(r=>r.ok?r.json():null).then(b=>{if(!b)return;
+    const lb=L.polygon(ll(b.polygon),{color:col,weight:2.5,dashArray:dash,fill:false}).addTo(map)
+      .bindPopup(`<b>${esc(label)}</b><br>${b.areaSqMi.toFixed(2)} sq mi above the gauge (USGS: 11.2; deck: 11.6)<br><small>${esc(b.method)}.${b.touchesEdge?' <b>It reaches the edge of the lidar area, so it may be cut off.</b>':''}</small>`);
+    ctl.addOverlay(lb,`${label} (${b.areaSqMi.toFixed(1)} sq mi)`);
+    if(b.breakPoint)L.circleMarker([b.breakPoint[1],b.breakPoint[0]],{radius:6,color:'#7b2cbf',weight:2,fillColor:'#fff',fillOpacity:1}).addTo(map)
+      .bindPopup(`<b>Where surface flow on Rock Creek stops reaching the gauge</b><br>First point along the mapped creek, heading upstream, that drains away from the gauge on the unburned lidar. Ground ${b.breakPoint[2].toFixed(1)} ft.`);
+    addItem({layer:lb,name:`${label}: ${b.areaSqMi.toFixed(2)} sq mi`,kind:'Delineated from the 20 ft lidar grid',sw:'line',color:col});
+  }).catch(()=>{}));
   ctl.addOverlay(hs,'Lidar hillshade');ctl.addOverlay(tint,'Lidar elevation colours');ctl.addOverlay(cont,'Lidar contours (20 ft, bold every 100 ft)');
   ro.addTo(map);
   const im=new Image();im.onload=()=>{

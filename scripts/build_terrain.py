@@ -32,6 +32,7 @@ BUFFER_M = 1609.344
 CELL_FT = 20.0
 TILE = 1000
 GAUGE = (-122.0109484, 47.36232337)   # USGS 12118400, from the USGS monitoring-location record
+BURN_FT = 15                          # depth the mapped Rock Creek channel is burned into the DEM for the 'burned' basin
 SNAP_M = 90                           # search radius for the highest-flow cell near the gauge
 M2FT = 3.280839895
 
@@ -43,6 +44,10 @@ def lat_of(y): return math.degrees(2 * math.atan(math.exp(y / R)) - math.pi / 2)
 def basin():
     html = (ROOT / "site" / "map.html").read_text(encoding="utf8")
     return json.loads(re.search(r"const BASIN=(\[\[.*?\]\]);", html).group(1))
+
+def creek():
+    html = (ROOT / "site" / "map.html").read_text(encoding="utf8")
+    return json.loads(re.search(r"const ROCK=(\[\[.*?\]\]);", html).group(1))
 
 def fetch(bbox, w, h):
     params = dict(bbox=",".join(f"{v:.3f}" for v in bbox), bboxSR=3857, imageSR=3857, size=f"{w},{h}",
@@ -201,8 +206,26 @@ def main():
             lines.append([int(lev), [[round(lon_of(px), 5), round(lat_of(py), 5)] for px, py in ln.coords]])
     (OUT / "contours.json").write_text(json.dumps(lines, separators=(",", ":")))
 
-    # drainage basin above the gauge
+    # drainage basin above the gauge, from the lidar as it is
     mask, outlet, touches, acc = delineate(z, d, k, x0, y1, W, H)
+    # where along the mapped creek does surface flow stop reaching the gauge?
+    C = creek()
+    pts = []
+    for (a0, b0), (a1, b1) in zip(C[:-1], C[1:]):
+        for t in np.linspace(0, 1, 12, endpoint=False):
+            pts.append((mx(a0 + (a1 - a0) * t), my(b0 + (b1 - b0) * t)))
+    prof = []
+    for px, py in pts:
+        i, j = int((px - x0) / d), int((y1 - py) / d)
+        if 0 <= i < W and 0 <= j < H:
+            prof.append((lon_of(px), lat_of(py), bool(mask[j, i]), float(acc[j, i]), float(z[j, i])))
+    # burned version: lower the DEM along the mapped creek so road fills and the dry reach do not cut it off
+    zb = z.copy()
+    for px, py in pts:
+        i, j = int((px - x0) / d), int((y1 - py) / d)
+        if 0 <= i < W and 0 <= j < H:
+            zb[max(0, j - 1):j + 2, max(0, i - 1):i + 2] = np.minimum(zb[max(0, j - 1):j + 2, max(0, i - 1):i + 2], z[j, i] - BURN_FT)
+    maskb, outletb, touchesb, accb = delineate(zb, d, k, x0, y1, W, H)
     cs2 = plt.contour(xs, ys, mask.astype(float), levels=[0.5])
     rings = sorted(cs2.allsegs[0], key=len, reverse=True)
     ring = Polygon(rings[0]).simplify(d * 0.75)
@@ -211,6 +234,18 @@ def main():
     # flow paths with more than ~0.1 sq mi upstream, for checking the drainage pattern
     sm = acc >= (0.1 * 27878400 / cell_ft2)
     cs3 = plt.contour(xs, ys, sm.astype(float), levels=[0.5])
+    def poly(mk):
+        cs_ = plt.contour(xs, ys, mk.astype(float), levels=[0.5])
+        rg = sorted(cs_.allsegs[0], key=len, reverse=True)
+        return [[round(lon_of(px), 5), round(lat_of(py), 5)] for px, py in Polygon(rg[0]).simplify(d * 0.75).exterior.coords]
+    areab = float(maskb.sum()) * cell_ft2 / 27878400
+    print(f"burned basin: {areab:.2f} sq mi, touches edge {touchesb}")
+    first_out = next((p for p in prof if not p[2]), None)
+    print("first creek point outside the as-is basin (lon, lat, in, acc, z):", first_out)
+    (OUT / "basin_burned.json").write_text(json.dumps(dict(areaSqMi=round(areab, 2), outlet=[round(outletb[0], 6), round(outletb[1], 6)],
+        touchesEdge=touchesb, burnFt=BURN_FT, polygon=poly(maskb),
+        breakPoint=[round(first_out[0], 6), round(first_out[1], 6), round(first_out[4], 1)] if first_out else None,
+        method="As for the lidar basin, after lowering the DEM %d ft along the King County Rock Creek line (stream burning)" % BURN_FT), separators=(",", ":")))
     (OUT / "basin.json").write_text(json.dumps(dict(
         areaSqMi=round(area_mi2, 2), outlet=[round(outlet[0], 6), round(outlet[1], 6)], touchesEdge=touches,
         method="Priority-flood pit filling, D8 steepest-descent flow directions, all cells draining through the gauge (snapped to the highest-flow cell within %d m)" % SNAP_M,
