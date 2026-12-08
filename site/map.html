@@ -47,8 +47,9 @@ h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
 .lbl::before{display:none}
 .editbox{margin-top:24px;padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
 .ebtns{display:flex;flex-wrap:wrap;gap:10px}.ebtns button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+#edel:disabled{opacity:.5;cursor:default}
 #ebtn{background:#1b998b;color:#fff;border-color:#1b998b}
-.vh{background:#fff;border:2px solid #1b998b;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.3)}.vh.mid{background:#ccc;border-color:#666;opacity:.85}
+.vh{background:#fff;border:2px solid #1b998b;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.3)}.vh.sel{background:#ff6f59;border-color:#fff}.vh.mid{background:#ccc;border-color:#666;opacity:.85}
 .elev{background:rgba(255,255,255,.92);color:#14201d;padding:4px 8px;border-radius:4px;font:600 13px Inter,sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 </style>
 </head>
@@ -68,9 +69,9 @@ h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
   <p class="note" id="lidarnote"></p>
   <div id="edit" class="editbox" hidden>
     <h2>Edit the lidar basin outline</h2>
-    <p class="note">Edits the teal dashed outline (Rock Creek burned in). Press Edit outline, then drag the white corners, drag a small grey midpoint to add a corner, and right-click or double-click a corner to delete it. Edits are saved in this browser only. Use Download GeoJSON to keep them or bring them into GIS.</p>
+    <p class="note">Edits the teal dashed outline (Rock Creek burned in). Press Edit outline to get corners at least 500 ft apart. Drag a white corner to move it. To delete one, click it and press Delete selected corner, or right-click or double-click it. To add a corner, drag a small grey midpoint; these only appear on sides over 1,000 ft long, so new corners stay at least 500 ft from their neighbours. Edits are saved in this browser only. Use Download GeoJSON to keep them or bring them into GIS.</p>
     <p><b>Area: <span id="earea"></span></b></p>
-    <div class="ebtns"><button type="button" id="ebtn">Edit outline</button><button type="button" id="ereset">Reset to lidar result</button><button type="button" id="egeo">Download GeoJSON</button></div>
+    <div class="ebtns"><button type="button" id="ebtn">Edit outline</button><button type="button" id="edel" disabled>Delete selected corner</button><button type="button" id="ereset">Reset to lidar result</button><button type="button" id="egeo">Download GeoJSON</button></div>
   </div>
   <p class="note">Sources: parcel outline from King County Parcels; basin outline traced from the project deck, georeferenced to Rock Creek; Rock Creek from King County hydrography (Streams layer); gauge locations from USGS and CoCoRaHS. Basemaps: USGS The National Map, Esri World Imagery and OpenStreetMap contributors.</p>
 </div></section>
@@ -190,26 +191,33 @@ function simplify(lls,tolM){const lat0=lls[0].lat*Math.PI/180,P=lls.map(p=>[p.ln
   const st=[[0,P.length-1]];while(st.length){const [a,b]=st.pop();let dm=0,im=-1;const [ax,ay]=P[a],[bx,by]=P[b],L2=(bx-ax)**2+(by-ay)**2||1;
     for(let i=a+1;i<b;i++){const t=Math.max(0,Math.min(1,((P[i][0]-ax)*(bx-ax)+(P[i][1]-ay)*(by-ay))/L2));const dx=P[i][0]-(ax+t*(bx-ax)),dy=P[i][1]-(ay+t*(by-ay));const dd=Math.hypot(dx,dy);if(dd>dm){dm=dd;im=i}}
     if(dm>tolM&&im>0){keep[im]=1;st.push([a,im],[im,b])}}return lls.filter((_,i)=>keep[i])}
+function spaced(lls,minM){const lat0=lls[0].lat*Math.PI/180,d=(p,q)=>Math.hypot((p.lng-q.lng)*111320*Math.cos(lat0),(p.lat-q.lat)*110574);
+  const out=[lls[0]];for(let i=1;i<lls.length;i++)if(d(lls[i],out[out.length-1])>=minM)out.push(lls[i]);
+  while(out.length>3&&d(out[out.length-1],out[0])<minM)out.pop();return out}
 function setupEdit(poly,b){
   const box=document.getElementById('edit');box.hidden=false;
-  const KEY='rc_basin_edit_v1',orig=poly.getLatLngs()[0].map(p=>L.latLng(p.lat,p.lng));
+  const KEY='rc_basin_edit_v2',MIN_M=152.4,orig=poly.getLatLngs()[0].map(p=>L.latLng(p.lat,p.lng));
   let pts=null;try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(Array.isArray(s)&&s.length>2)pts=s.map(p=>L.latLng(p[0],p[1]))}catch(e){}
   if(pts)poly.setLatLngs(pts);
-  const out=document.getElementById('earea'),btn=document.getElementById('ebtn');let editing=false,handles=L.layerGroup().addTo(map);
+  const out=document.getElementById('earea'),cnt=()=>poly.getLatLngs()[0].length,btn=document.getElementById('ebtn');let editing=false,sel=-1,handles=L.layerGroup().addTo(map);
   const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(poly.getLatLngs()[0].map(p=>[+p.lat.toFixed(6),+p.lng.toFixed(6)])))}catch(e){}};
-  const show=()=>{const a=sqmi(poly.getLatLngs()[0]);out.textContent=`${a.toFixed(2)} sq mi${localStorage.getItem(KEY)?' (edited)':' (lidar result)'}`};
+  const show=()=>{const a=sqmi(poly.getLatLngs()[0]);out.textContent=`${a.toFixed(2)} sq mi, ${cnt()} corners${localStorage.getItem(KEY)?' (edited)':' (lidar result)'}`};
   const icon=L.divIcon({className:'vh',iconSize:[12,12]}),micon=L.divIcon({className:'vh mid',iconSize:[10,10]});
   const draw=()=>{handles.clearLayers();if(!editing)return;const P=poly.getLatLngs()[0];
     P.forEach((p,i)=>{const h=L.marker(p,{icon,draggable:true,keyboard:false,title:'Drag to move. Right-click or double-click to delete.'}).addTo(handles);
       h.on('drag',e=>{P[i]=e.target.getLatLng();poly.setLatLngs(P);show()});h.on('dragend',()=>{save();draw()});
-      const del=()=>{if(P.length<=3)return;P.splice(i,1);poly.setLatLngs(P);save();show();draw()};h.on('contextmenu',del);h.on('dblclick',del)});
-    P.forEach((p,i)=>{const q=P[(i+1)%P.length],mid=L.latLng((p.lat+q.lat)/2,(p.lng+q.lng)/2);
+      const del=()=>{if(P.length<=3)return;P.splice(i,1);sel=-1;poly.setLatLngs(P);save();show();draw()};h.on('contextmenu',del);h.on('dblclick',del);
+      h.on('click',()=>{sel=i;draw()});if(i===sel)h.getElement()?.classList.add('sel')});
+    document.getElementById('edel').disabled=sel<0;
+    const lat0=P[0].lat*Math.PI/180,dm=(p,q)=>Math.hypot((p.lng-q.lng)*111320*Math.cos(lat0),(p.lat-q.lat)*110574);
+    P.forEach((p,i)=>{const q=P[(i+1)%P.length];if(dm(p,q)<2*MIN_M)return;const mid=L.latLng((p.lat+q.lat)/2,(p.lng+q.lng)/2);
       const h=L.marker(mid,{icon:micon,draggable:true,keyboard:false,title:'Drag to add a corner here'}).addTo(handles);
       h.on('dragstart',()=>{P.splice(i+1,0,h.getLatLng())});h.on('drag',e=>{P[i+1]=e.target.getLatLng();poly.setLatLngs(P);show()});h.on('dragend',()=>{save();draw()})})};
   btn.onclick=()=>{editing=!editing;btn.textContent=editing?'Finish editing':'Edit outline';
-    if(editing){if(!map.hasLayer(poly))poly.addTo(map);if(!localStorage.getItem(KEY)&&poly.getLatLngs()[0].length>150){poly.setLatLngs(simplify(poly.getLatLngs()[0],25));save()}
+    if(editing){if(!map.hasLayer(poly))poly.addTo(map);if(!localStorage.getItem(KEY)){poly.setLatLngs(spaced(simplify(poly.getLatLngs()[0],20),MIN_M));save()}
       poly.setStyle({weight:3.5});map.fitBounds(poly.getBounds(),{padding:[20,20]});document.getElementById('map').scrollIntoView({behavior:'smooth',block:'start'})}else poly.setStyle({weight:2.5});
     draw();show()};
+  document.getElementById('edel').onclick=()=>{const P=poly.getLatLngs()[0];if(sel<0||P.length<=3)return;P.splice(sel,1);sel=-1;poly.setLatLngs(P);save();show();draw()};
   document.getElementById('ereset').onclick=()=>{try{localStorage.removeItem(KEY)}catch(e){}poly.setLatLngs(orig);draw();show()};
   document.getElementById('egeo').onclick=()=>{const P=poly.getLatLngs()[0].map(p=>[+p.lng.toFixed(6),+p.lat.toFixed(6)]);P.push(P[0]);
     const gj={type:'Feature',properties:{name:'Rock Creek basin above USGS 12118400 (edited from lidar)',areaSqMi:+sqmi(poly.getLatLngs()[0]).toFixed(3)},geometry:{type:'Polygon',coordinates:[P]}};
