@@ -97,7 +97,7 @@ td small{color:var(--mute)}
     <button type="button" id="xlsx" disabled>Download Excel</button>
   </div>
   <div id="chart"><div class="empty">Pick a date range and press Download rainfall.</div></div>
-  <p class="note">Top: cumulative rain from the start of the range. Gaps in a gauge's record show as flat stretches, so turn on <em>shared days only</em> to compare like with like. Bottom: daily totals. CoCoRaHS observers read their gauge each morning (about 7 AM), so a reading covers roughly the previous 24 hours. USGS and King County totals run midnight to midnight. A trace (T) counts as 0. Multi-day CoCoRaHS reports (observer away) are added to cumulative totals on their end date and drawn as hollow bars.</p>
+  <p class="note">Top: cumulative rain from the start of the range. A break in a line means that gauge has no data for those days; the total picks up again where the record resumes. Turn on <em>shared days only</em> to compare like with like. Bottom: daily totals. CoCoRaHS observers read their gauge each morning (about 7 AM), so a reading covers roughly the previous 24 hours. USGS and King County totals run midnight to midnight. A trace (T) counts as 0. Multi-day CoCoRaHS reports (observer away) are added to cumulative totals on their end date and drawn as hollow bars.</p>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
@@ -277,11 +277,11 @@ function plot(common){
   const ink=getComputedStyle(document.body).color,line=getComputedStyle($('figs')).borderTopColor;
   const tr=[];
   S.forEach(x=>{
-    tr.push({x:days,y:cumul(x,common),type:'scatter',mode:'lines',name:x.name,legendgroup:x.id,line:{color:x.color,width:2},yaxis:'y2',hovertemplate:'%{y:.2f} in cumulative<extra>'+esc(x.id)+'</extra>'});
+    {const me=new Set(x.multi.map(m=>m.end)),cu=cumul(x,common);tr.push({x:days,y:days.map((d,i)=>(common?shared(d):(x.d.has(d)||me.has(d)))?cu[i]:null),connectgaps:false,type:'scatter',mode:'lines',name:x.name,legendgroup:x.id,line:{color:x.color,width:2},yaxis:'y2',hovertemplate:'%{y:.2f} in cumulative<extra>'+esc(x.id)+'</extra>'})}
     tr.push({x:days,y:days.map(d=>x.d.has(d)?x.d.get(d):null),type:'bar',name:x.id+' daily',legendgroup:x.id,offsetgroup:x.id,showlegend:false,marker:{color:x.color},hovertemplate:'%{y:.2f} in<extra>'+esc(x.id)+'</extra>'});
     if(x.multi.length)tr.push({x:x.multi.map(m=>m.end),y:x.multi.map(m=>m.a),type:'bar',name:x.id+' multi-day',legendgroup:x.id,offsetgroup:x.id,showlegend:false,marker:{color:'rgba(0,0,0,0)',line:{color:x.color,width:1.5}},customdata:x.multi.map(m=>m.start),hovertemplate:'%{y:.2f} in over several days from %{customdata}<extra>'+esc(x.id)+'</extra>'});
   });
-  {let c=0;tr.push({x:days,y:days.map(d=>{if(common&&!shared(d))return c;const a=avgDay(d);if(a)c+=a.v;return c}),type:'scatter',mode:'lines',name:'Average of available gauges',line:{color:ink,width:2.5,dash:'dot'},yaxis:'y2',hovertemplate:'%{y:.2f} in cumulative<extra>Average</extra>'})}
+  {let c=0;tr.push({x:days,y:days.map(d=>{if(common&&!shared(d))return null;const a=avgDay(d);if(!a)return null;c+=a.v;return c}),connectgaps:false,type:'scatter',mode:'lines',name:'Average of available gauges',line:{color:ink,width:2.5,dash:'dot'},yaxis:'y2',hovertemplate:'%{y:.2f} in cumulative<extra>Average</extra>'})}
   const ax={gridcolor:line,zerolinecolor:line,color:ink};
   const lay={margin:{l:60,r:20,t:10,b:40},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,sans-serif',color:ink,size:13},
     barmode:'group',bargap:0.15,hovermode:'x unified',legend:{orientation:'h',y:-0.1},
