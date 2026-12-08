@@ -106,9 +106,9 @@ fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{
     const lb=L.polygon(ll(b.polygon),{color:col,weight:2.5,dashArray:dash,fill:false}).addTo(map)
       .bindPopup(`<b>${esc(label)}</b><br>${b.areaSqMi.toFixed(2)} sq mi above the gauge (USGS: 11.2; deck: 11.6)<br><small>${esc(b.method)}.${b.touchesEdge?' <b>It reaches the edge of the lidar area, so it may be cut off.</b>':''}</small>`);
     ctl.addOverlay(lb,`${label} (${b.areaSqMi.toFixed(1)} sq mi)`);
-    if(b.breakPoint)L.circleMarker([b.breakPoint[1],b.breakPoint[0]],{radius:6,color:'#7b2cbf',weight:2,fillColor:'#fff',fillOpacity:1}).addTo(map)
+    if(b.breakPoint&&f==='basin.json')L.circleMarker([b.breakPoint[1],b.breakPoint[0]],{radius:6,color:'#7b2cbf',weight:2,fillColor:'#fff',fillOpacity:1}).addTo(map)
       .bindPopup(`<b>Where surface flow on Rock Creek stops reaching the gauge</b><br>First point along the mapped creek, heading upstream, that drains away from the gauge on the unburned lidar. Ground ${b.breakPoint[2].toFixed(1)} ft.`);
-    addItem({layer:lb,name:`${label}: ${b.areaSqMi.toFixed(2)} sq mi`,kind:'Delineated from the 20 ft lidar grid',sw:'line',color:col});
+    addItem({layer:lb,name:`${label}: ${b.areaSqMi.toFixed(2)} sq mi`,kind:'Delineated from the lidar on 40 ft cells',sw:'line',color:col});
   }).catch(()=>{}));
   ctl.addOverlay(hs,'Lidar hillshade');ctl.addOverlay(tint,'Lidar elevation colours');ctl.addOverlay(cont,'Lidar contours (20 ft, bold every 100 ft)');
   ro.addTo(map);

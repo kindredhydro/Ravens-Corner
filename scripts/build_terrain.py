@@ -33,6 +33,7 @@ CELL_FT = 20.0
 TILE = 1000
 GAUGE = (-122.0109484, 47.36232337)   # USGS 12118400, from the USGS monitoring-location record
 BURN_FT = 15                          # depth the mapped Rock Creek channel is burned into the DEM for the 'burned' basin
+DELIN_BUFFER_MI = 4                   # delineation grid reaches this far beyond the traced basin
 SNAP_M = 40                           # search radius for the highest-flow cell near the gauge
 M2FT = 3.280839895
 
@@ -206,9 +207,26 @@ def main():
             lines.append([int(lev), [[round(lon_of(px), 5), round(lat_of(py), 5)] for px, py in ln.coords]])
     (OUT / "contours.json").write_text(json.dumps(lines, separators=(",", ":")))
 
-    # drainage basin above the gauge, from the lidar as it is
-    mask, outlet, touches, acc = delineate(z, d, k, x0, y1, W, H)
-    # where along the mapped creek does surface flow stop reaching the gauge?
+    # ---- drainage basin above the gauge, on a wider 40 ft grid so the basin cannot run off the edge
+    DC = 40.0
+    bufd = poly_m.buffer(DELIN_BUFFER_MI * BUFFER_M / k)
+    qx0, qy0, qx1, qy1 = bufd.bounds
+    dd = DC / M2FT / k
+    QW, QH = int(math.ceil((qx1 - qx0) / dd)), int(math.ceil((qy1 - qy0) / dd))
+    print(f"delineation grid {QW} x {QH} cells of {DC} ft", flush=True)
+    zq = np.full((QH, QW), np.nan, "float32")
+    for r0 in range(0, QH, TILE):
+        for c0 in range(0, QW, TILE):
+            h, w = min(TILE, QH - r0), min(TILE, QW - c0)
+            bb = (qx0 + c0 * dd, qy1 - (r0 + h) * dd, qx0 + (c0 + w) * dd, qy1 - r0 * dd)
+            zq[r0:r0 + h, c0:c0 + w] = fetch(bb, w, h)
+    zq[(zq < -100) | (zq > 9000)] = np.nan
+    zq = np.where(np.isfinite(zq), zq * M2FT, np.nanmin(zq) * M2FT)
+    qxs = qx0 + (np.arange(QW) + 0.5) * dd
+    qys = qy1 - (np.arange(QH) + 0.5) * dd
+    cell_ft2 = DC ** 2
+    mask, outlet, touches, acc = delineate(zq, dd, k, qx0, qy1, QW, QH)
+    # walk up the mapped creek from the gauge: where does surface flow stop reaching it?
     C = creek()
     gi_ = min(range(len(C)), key=lambda i: (C[i][0] - GAUGE[0]) ** 2 + (C[i][1] - GAUGE[1]) ** 2)
     C = C[gi_:]                          # the line runs from the Cedar River upstream; keep the part above the gauge
@@ -216,43 +234,37 @@ def main():
     for (a0, b0), (a1, b1) in zip(C[:-1], C[1:]):
         for t in np.linspace(0, 1, 12, endpoint=False):
             pts.append((mx(a0 + (a1 - a0) * t), my(b0 + (b1 - b0) * t)))
-    prof = []
+    cells = []
     for px, py in pts:
-        i, j = int((px - x0) / d), int((y1 - py) / d)
-        if 0 <= i < W and 0 <= j < H:
-            prof.append((lon_of(px), lat_of(py), bool(mask[j, i]), float(acc[j, i]), float(z[j, i])))
-    # burned version: lower the DEM along the mapped creek so road fills and the dry reach do not cut it off
-    zb = z.copy()
-    for px, py in pts:
-        i, j = int((px - x0) / d), int((y1 - py) / d)
-        if 0 <= i < W and 0 <= j < H:
-            zb[max(0, j - 1):j + 2, max(0, i - 1):i + 2] = np.minimum(zb[max(0, j - 1):j + 2, max(0, i - 1):i + 2], z[j, i] - BURN_FT)
-    maskb, outletb, touchesb, accb = delineate(zb, d, k, x0, y1, W, H)
-    cs2 = plt.contour(xs, ys, mask.astype(float), levels=[0.5])
-    rings = sorted(cs2.allsegs[0], key=len, reverse=True)
-    ring = Polygon(rings[0]).simplify(d * 0.75)
-    cell_ft2 = CELL_FT ** 2
-    area_mi2 = float(mask.sum()) * cell_ft2 / 27878400
-    # flow paths with more than ~0.1 sq mi upstream, for checking the drainage pattern
-    sm = acc >= (0.1 * 27878400 / cell_ft2)
-    cs3 = plt.contour(xs, ys, sm.astype(float), levels=[0.5])
-    def poly(mk):
-        cs_ = plt.contour(xs, ys, mk.astype(float), levels=[0.5])
-        rg = sorted(cs_.allsegs[0], key=len, reverse=True)
-        return [[round(lon_of(px), 5), round(lat_of(py), 5)] for px, py in Polygon(rg[0]).simplify(d * 0.75).exterior.coords]
-    areab = float(maskb.sum()) * cell_ft2 / 27878400
-    print(f"burned basin: {areab:.2f} sq mi, touches edge {touchesb}")
+        i, j = int((px - qx0) / dd), int((qy1 - py) / dd)
+        if 0 <= i < QW and 0 <= j < QH: cells.append((px, py, j, i))
+    # the creek "reaches" the gauge at a point if any cell within one cell of the line is in the basin
+    prof = [(lon_of(px), lat_of(py), bool(mask[max(0, j-1):j+2, max(0, i-1):i+2].any()), float(zq[j, i])) for px, py, j, i in cells]
     first_out = next((p for p in prof if not p[2]), None)
-    print("first creek point outside the as-is basin (lon, lat, in, acc, z):", first_out)
-    (OUT / "basin_burned.json").write_text(json.dumps(dict(areaSqMi=round(areab, 2), outlet=[round(outletb[0], 6), round(outletb[1], 6)],
-        touchesEdge=touchesb, burnFt=BURN_FT, polygon=poly(maskb),
-        breakPoint=[round(first_out[0], 6), round(first_out[1], 6), round(first_out[4], 1)] if first_out else None,
-        method="As for the lidar basin, after lowering the DEM %d ft along the King County Rock Creek line (stream burning)" % BURN_FT), separators=(",", ":")))
-    (OUT / "basin.json").write_text(json.dumps(dict(
+    print("first creek point upstream of the gauge that drains elsewhere:", first_out)
+    # burned version: lower the DEM along the mapped creek above the gauge
+    zb = zq.copy()
+    for px, py, j, i in cells:
+        sl = (slice(max(0, j - 1), j + 2), slice(max(0, i - 1), i + 2))
+        zb[sl] = np.minimum(zb[sl], zq[j, i] - BURN_FT)
+    maskb, outletb, touchesb, accb = delineate(zb, dd, k, qx0, qy1, QW, QH)
+    def poly(mk):
+        cs_ = plt.contour(qxs, qys, mk.astype(float), levels=[0.5])
+        rg = sorted(cs_.allsegs[0], key=len, reverse=True)
+        return [[round(lon_of(px), 5), round(lat_of(py), 5)] for px, py in Polygon(rg[0]).simplify(dd * 0.6).exterior.coords]
+    area_mi2 = float(mask.sum()) * cell_ft2 / 27878400
+    areab = float(maskb.sum()) * cell_ft2 / 27878400
+    print(f"lidar basin: {area_mi2:.2f} sq mi (edge {touches}); burned: {areab:.2f} sq mi (edge {touchesb})")
+    common = dict(cellFt=DC, gridBufferMiles=DELIN_BUFFER_MI)
+    (OUT / "basin.json").write_text(json.dumps(dict(common,
         areaSqMi=round(area_mi2, 2), outlet=[round(outlet[0], 6), round(outlet[1], 6)], touchesEdge=touches,
-        method="Priority-flood pit filling, D8 steepest-descent flow directions, all cells draining through the gauge (snapped to the highest-flow cell within %d m)" % SNAP_M,
-        polygon=[[round(lon_of(px), 5), round(lat_of(py), 5)] for px, py in ring.exterior.coords]), separators=(",", ":")))
-    print(f"lidar basin: {area_mi2:.2f} sq mi, outlet {outlet}, touches edge {touches}")
+        breakPoint=[round(first_out[0], 6), round(first_out[1], 6), round(first_out[3], 1)] if first_out else None,
+        method="Priority-flood pit filling, D8 steepest-descent flow directions, all cells draining through the gauge (snapped to the highest-flow cell within %d m), on 40 ft cells" % SNAP_M,
+        polygon=poly(mask)), separators=(",", ":")))
+    (OUT / "basin_burned.json").write_text(json.dumps(dict(common,
+        areaSqMi=round(areab, 2), outlet=[round(outletb[0], 6), round(outletb[1], 6)], touchesEdge=touchesb, burnFt=BURN_FT,
+        method="As for the lidar basin, after lowering the DEM %d ft along the King County Rock Creek line above the gauge (stream burning)" % BURN_FT,
+        polygon=poly(maskb)), separators=(",", ":")))
     meta = dict(bounds=[[lat_of(y0), lon_of(x0)], [lat_of(y1), lon_of(x1)]], grid=[W, H], cellFt=CELL_FT,
                 elevMin=round(zmin, 1), elevMax=round(zmax, 1), bufferMiles=1,
                 source="USGS 3DEP bare-earth DEM (1 m lidar, King County 2021, where available), resampled to 20 ft",
