@@ -102,7 +102,7 @@ td small{color:var(--mute)}
 
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>Average of the available gauges</h2>
-  <p class="note">For each day, the average of every gauge that reported that day, so a gap at one gauge is filled by the others. Multi-day CoCoRaHS reports are left out of the average because they can't be split by day. Days when no gauge reported count as missing. Hatched bars are partial months or water years. Water years missing 10 or more days from November to March are drawn lighter and left out of the annual mean. The totals follow the date range above; pick <em>Full record</em> for every water year.</p>
+  <p class="note">For each day, the average of every gauge that reported that day, so a gap at one gauge is filled by the others. Multi-day CoCoRaHS reports are left out of the average because they can't be split by day. Days when no gauge reported count as missing. Hatched bars are partial months or water years. Water years missing 10 or more days from November to March, or 30 or more days in all, are drawn lighter and left out of the annual mean. The totals follow the date range above; pick <em>Full record</em> for every water year.</p>
   <div class="figs" id="afigs"></div>
   <h3>Monthly totals</h3>
   <div id="avgm" class="avgc"></div>
@@ -223,11 +223,11 @@ function averages(){
   // Nov-Mar days in each water year (Feb 29 in leap years); missing = those days without any gauge
   const wetLen=w=>30+31+31+(w%4===0&&(w%100!==0||w%400===0)?29:28)+31;
   const lastDay=days.at(-1),wyDone=w=>`${w}-09-30`<=lastDay;
-  ys.forEach(w=>{const o=Y.get(w);o.miss=wetLen(w)-o.wet;o.use=wyDone(w)&&o.miss<10});
+  ys.forEach(w=>{const o=Y.get(w);o.miss=wetLen(w)-o.wet;o.use=wyDone(w)&&o.miss<10&&wyLen(w)-o.n<30});
   const used=ys.filter(w=>Y.get(w).use),mean=used.length?used.reduce((a,w)=>a+Y.get(w).t,0)/used.length:null;
   $('afigs').innerHTML=`<div><b>${fmt(tot)} in</b><span>Average rainfall, ${days[0]} to ${days.at(-1)}</span><span>${cov} of ${days.length} days have at least one gauge</span></div>`+
     (ys.length?`<div><b>${fmt(Y.get(ys.at(-1)).t)} in</b><span>WY${ys.at(-1)} in range, average of gauges</span></div>`:'')+
-    `<div><b>${mean==null?'n/a':fmt(mean)+' in'}</b><span>Mean annual rain, ${used.length} water years missing fewer than 10 days in Nov to Mar</span></div>`;
+    `<div><b>${mean==null?'n/a':fmt(mean)+' in'}</b><span>Mean annual rain, ${used.length} water years missing fewer than 10 days in Nov to Mar and fewer than 30 days in all</span></div>`;
   $('avgt').innerHTML='<thead><tr><th>Water year</th><th>Average rain (in)</th><th>Days with data</th><th>Days in range</th><th>Nov–Mar days missing</th><th>In annual mean</th><th>Gauges contributing</th></tr></thead><tbody>'+
     (mean==null?'':`<tr><td><b>Annual mean (${used.length} years)</b></td><td><b>${fmt(mean)}</b></td><td colspan="5">WY${used.join(', WY')}</td></tr>`)+ys.slice().reverse().map((w,i)=>{const o=Y.get(w),f=yFull[ys.length-1-i];return `<tr><td>WY${w}${f?'':' (partial)'}</td><td>${fmt(o.t)}</td><td>${o.n}</td><td>${o.in}</td><td>${o.miss}</td><td>${o.use?'Yes':'No'}</td><td>${[...o.g].map(esc).join(', ')}</td></tr>`}).join('')+'</tbody>';
   if(!window.Plotly)return;
@@ -243,7 +243,7 @@ function averages(){
     customdata:ys.map(w=>[Y.get(w).n,Y.get(w).in]),hovertemplate:'%{x}: %{y:.2f} in<br>%{customdata[0]} of %{customdata[1]} days with data<extra></extra>'}],
     Object.assign(lay('Average water-year rain (in)',ys.length),mean==null?{}:{margin:{l:60,r:20,t:34,b:60},
       shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:mean,y1:mean,line:{color:ink,width:2,dash:'dash'}}],
-      annotations:[{xref:'paper',yref:'paper',x:1,y:1.02,xanchor:'right',yanchor:'bottom',showarrow:false,text:`Dashed line: mean annual rain ${fmt(mean)} in (${used.length} water years missing fewer than 10 days in Nov to Mar)`,font:{color:ink,size:13}}]}),cfg('average-water-year-rain'));
+      annotations:[{xref:'paper',yref:'paper',x:1,y:1.02,xanchor:'right',yanchor:'bottom',showarrow:false,text:`Dashed line: mean annual rain ${fmt(mean)} in (${used.length} water years: fewer than 10 Nov to Mar days and fewer than 30 days in all missing)`,font:{color:ink,size:13}}]}),cfg('average-water-year-rain'));
 }
 function draw(){
   const has=S.length>0;['csv','xlsx'].forEach(id=>$(id).disabled=!has);
