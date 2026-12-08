@@ -34,6 +34,7 @@ TILE = 1000
 GAUGE = (-122.0109484, 47.36232337)   # USGS 12118400, from the USGS monitoring-location record
 BURN_FT = 15                          # depth the mapped Rock Creek channel is burned into the DEM for the 'burned' basin
 DELIN_BUFFER_MI = 4                   # delineation grid reaches this far beyond the traced basin
+TRANSDUCER = (-121.97047, 47.35608)    # Rock Creek stream transducer at the site (located from slide 17)
 SNAP_M = 40                           # search radius for the highest-flow cell near the gauge
 M2FT = 3.280839895
 
@@ -65,7 +66,7 @@ def fetch(bbox, w, h):
         time.sleep(10 * (attempt + 1))
     sys.exit("3DEP export failed")
 
-def delineate(z, d, k, x0, y1, W, H):
+def delineate(z, d, k, x0, y1, W, H, pt=GAUGE):
     """Priority-flood fill, D8 steepest descent, then the cells that drain through the gauge."""
     t0 = time.time()
     n = W * H
@@ -110,7 +111,7 @@ def delineate(z, d, k, x0, y1, W, H):
         if t >= 0: acc[t] += acc[c]
     print(f"  flow routed in {time.time()-t0:.0f} s", flush=True)
     # snap the gauge to the highest-flow cell nearby
-    gi = (mx(GAUGE[0]) - x0) / d; gj = (y1 - my(GAUGE[1])) / d
+    gi = (mx(pt[0]) - x0) / d; gj = (y1 - my(pt[1])) / d
     rad = int(math.ceil(SNAP_M / k / d))
     j0, j1 = max(0, int(gj) - rad), min(H, int(gj) + rad + 1)
     i0, i1 = max(0, int(gi) - rad), min(W, int(gi) + rad + 1)
@@ -248,6 +249,7 @@ def main():
         sl = (slice(max(0, j - 1), j + 2), slice(max(0, i - 1), i + 2))
         zb[sl] = np.minimum(zb[sl], zq[j, i] - BURN_FT)
     maskb, outletb, touchesb, accb = delineate(zb, dd, k, qx0, qy1, QW, QH)
+    maskt, outlett, toucht, _ = delineate(zb, dd, k, qx0, qy1, QW, QH, pt=TRANSDUCER)
     def poly(mk):
         cs_ = plt.contour(qxs, qys, mk.astype(float), levels=[0.5])
         rg = sorted(cs_.allsegs[0], key=len, reverse=True)
@@ -265,6 +267,12 @@ def main():
         areaSqMi=round(areab, 2), outlet=[round(outletb[0], 6), round(outletb[1], 6)], touchesEdge=touchesb, burnFt=BURN_FT,
         method="As for the lidar basin, after lowering the DEM %d ft along the King County Rock Creek line above the gauge (stream burning)" % BURN_FT,
         polygon=poly(maskb)), separators=(",", ":")))
+    areat = float(maskt.sum()) * cell_ft2 / 27878400
+    print(f"transducer basin (burned): {areat:.2f} sq mi (edge {toucht})")
+    (OUT / "basin_transducer.json").write_text(json.dumps(dict(common,
+        areaSqMi=round(areat, 2), outlet=[round(outlett[0], 6), round(outlett[1], 6)], touchesEdge=toucht, burnFt=BURN_FT,
+        method="As for the burned basin, with the outlet at the Rock Creek stream transducer (snapped to the highest-flow cell within %d m)" % SNAP_M,
+        polygon=poly(maskt)), separators=(",", ":")))
     meta = dict(bounds=[[lat_of(y0), lon_of(x0)], [lat_of(y1), lon_of(x1)]], grid=[W, H], cellFt=CELL_FT,
                 elevMin=round(zmin, 1), elevMax=round(zmax, 1), bufferMiles=1,
                 source="USGS 3DEP bare-earth DEM (1 m lidar, King County 2021, where available), resampled to 20 ft",
