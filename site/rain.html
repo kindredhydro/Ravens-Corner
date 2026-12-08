@@ -129,8 +129,7 @@ function preset(p){
   else{const d=new Date(t);d.setDate(d.getDate()-(+p));s=ymd(d)}
   $('start').value=s;$('end').value=e;
 }
-$('start').value=store.get('rc_start')||'';$('end').value=store.get('rc_end')||'';
-if(!$('start').value)preset('wy');
+preset('wy');
 $('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(b){preset(b.dataset.p);$('f').requestSubmit()}});
 function status(msg,err){$('status').textContent=msg;$('status').className=err?'err':''}
 
@@ -180,6 +179,7 @@ async function run(ev){
   finally{$('go').disabled=false}
 }
 $('f').addEventListener('submit',run);
+run();
 
 function shared(day){return S.every(x=>x.d.has(day))}
 function cumul(x,common){let c=0;const mm=new Map();x.multi.forEach(m=>mm.set(m.end,(mm.get(m.end)||0)+m.a));

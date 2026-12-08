@@ -128,7 +128,7 @@ let rows=[],meta={},kind='daily';
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 $('site').value=store.get('ug_site')||'12118400';
 $('key').value=store.get('ug_key')||'';
-$('kind').value=store.get('ug_kind')||'daily';
+$('kind').value='daily';
 function preset(p){
   const t=new Date(),e=ymd(t);let s;
   if(p==='wy'){const y=t.getMonth()>=9?t.getFullYear():t.getFullYear()-1;s=`${y}-10-01`}
@@ -138,8 +138,7 @@ function preset(p){
   if((p==='rain'||p==='all')&&$('kind').value==='cont'){$('kind').value='daily'}
   $('start').value=s;$('end').value=e;
 }
-$('start').value=store.get('ug_start')||'';$('end').value=store.get('ug_end')||'';
-if(!$('start').value)preset('wy');
+preset('wy');
 $('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(b){preset(b.dataset.p);$('f').requestSubmit()}});
 
 function status(msg,err){$('status').textContent=msg;$('status').className=err?'err':''}
@@ -206,6 +205,7 @@ async function run(ev){
   finally{$('go').disabled=false}
 }
 $('f').addEventListener('submit',run);
+run();
 
 function draw(){
   const has=rows.length>0;['csv','xlsx'].forEach(id=>$(id).disabled=!has);
