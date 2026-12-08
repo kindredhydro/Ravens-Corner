@@ -121,7 +121,7 @@ function draw(){
   const seen={};
   const tr=years.map(w=>{const r=rows.filter(x=>x.wy===w.wy),k=w.complete?per(w.wy):'cur';const first=!seen[k];seen[k]=1;
     return{x:r.map(x=>axisDate(x.t)),y:r.map(x=>log&&x.q<=0?null:x.q),name:k==='cur'?`WY${w.wy} to date`:PER[k].name,legendgroup:k,showlegend:first,
-      type:'scatter',mode:'lines',line:{color:k==='cur'?CUR:PER[k].col,width:k==='cur'?2.5:1},opacity:k==='cur'?1:.35,
+      type:'scatter',mode:'lines',line:{color:k==='cur'?CUR:PER[k].col,width:k==='cur'?2.5:1.2},opacity:k==='cur'?1:.6,
       hovertemplate:`WY${w.wy}, %{x|%b %d}: %{y:.1f} cfs<extra></extra>`}});
   const md=new Map();rows.filter(r=>years.find(w=>w.wy===r.wy).complete).forEach(r=>{const k=axisDate(r.t);(md.get(k)||md.set(k,[]).get(k)).push(r.q)});
   const ks=[...md.keys()].sort();
