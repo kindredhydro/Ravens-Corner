@@ -26,6 +26,8 @@ h1{font:700 clamp(28px,4vw,44px)/1.05 "Inter Tight",Inter,sans-serif;margin:0 0 
 h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
 .sub{color:var(--lime);margin:0;max-width:70ch}
 .sub a{color:var(--lime)}
+nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:14px;font-size:14px}
+nav a{color:var(--lime)}nav a[aria-current]{color:#fff;font-weight:600;text-decoration:none}
 form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px 16px;margin-top:22px;align-items:end}
 label{display:block;font-size:13px;color:var(--lime);margin-bottom:4px}
 input,select,button{font:inherit;font-size:16px;min-height:44px;border-radius:6px;border:1px solid #2f6b61;padding:8px 10px;width:100%;background:#fff;color:#14201d}
@@ -64,6 +66,7 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
 </head>
 <body>
 <header class="band"><div class="wrap">
+  <nav><a href="./" aria-current="page">Flow and rainfall at the USGS gauge</a><a href="rain.html">Rainfall comparison</a></nav>
   <h1>USGS gauge flow and rainfall</h1>
   <p class="sub">Downloads daily mean discharge and daily rainfall (or 15-minute data) from the <a href="https://api.waterdata.usgs.gov/">USGS Water Data API</a>. Set up for Rock Creek at Highway 516 near Ravensdale, WA (USGS 12118400).</p>
   <form id="f">
