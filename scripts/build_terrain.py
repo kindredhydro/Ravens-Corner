@@ -8,10 +8,13 @@ for the Rock Creek basin plus a 1-mile buffer, resampled to about 20 ft cells, a
   site/terrain/dem.png        elevation in tenths of a foot (R = high byte, G = low byte)
   site/terrain/contours.json  20 ft contours as [elevation, [[lon, lat], ...]] lines
   site/terrain/meta.json      bounds and statistics
+  site/terrain/basin.json     drainage basin above the USGS gauge, delineated from the lidar:
+                              pits filled (priority flood), steepest-descent (D8) flow directions,
+                              then every cell that drains through the gauge
 
 Run: python scripts/build_terrain.py   (needs numpy, pillow, tifffile, shapely, matplotlib, requests)
 """
-import io, json, math, re, sys, time
+import heapq, io, json, math, re, sys, time
 from pathlib import Path
 import numpy as np, requests, tifffile
 from PIL import Image
@@ -28,6 +31,8 @@ R = 6378137.0
 BUFFER_M = 1609.344
 CELL_FT = 20.0
 TILE = 1000
+GAUGE = (-122.0109484, 47.36232337)   # USGS 12118400, from the USGS monitoring-location record
+SNAP_M = 90                           # search radius for the highest-flow cell near the gauge
 M2FT = 3.280839895
 
 def mx(lon): return math.radians(lon) * R
@@ -53,6 +58,76 @@ def fetch(bbox, w, h):
             print(f"  attempt {attempt+1}: {e}", flush=True)
         time.sleep(10 * (attempt + 1))
     sys.exit("3DEP export failed")
+
+def delineate(z, d, k, x0, y1, W, H):
+    """Priority-flood fill, D8 steepest descent, then the cells that drain through the gauge."""
+    t0 = time.time()
+    n = W * H
+    zf = z.astype("float64").ravel().copy()
+    done = np.zeros(n, bool)
+    heap = []
+    edge = np.zeros((H, W), bool); edge[0, :] = edge[-1, :] = edge[:, 0] = edge[:, -1] = True
+    for c in np.flatnonzero(edge.ravel()):
+        heapq.heappush(heap, (zf[c], int(c))); done[c] = True
+    nb = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
+    eps = 1e-4
+    while heap:
+        zc, c = heapq.heappop(heap)
+        r, q = divmod(c, W)
+        for dr, dq in nb:
+            rr, qq = r + dr, q + dq
+            if 0 <= rr < H and 0 <= qq < W:
+                m = rr * W + qq
+                if not done[m]:
+                    done[m] = True
+                    if zf[m] <= zc: zf[m] = zc + eps
+                    heapq.heappush(heap, (zf[m], m))
+    print(f"  filled in {time.time()-t0:.0f} s", flush=True)
+    Z = zf.reshape(H, W)
+    # D8 steepest descent on the filled surface
+    P = np.pad(Z, 1, constant_values=-1e9)
+    best = np.zeros((H, W)); tgt = np.full((H, W), -1, np.int64)
+    rows, cols = np.indices((H, W))
+    for dr, dq in nb:
+        dist = math.hypot(dr, dq)
+        drop = (Z - P[1 + dr:1 + dr + H, 1 + dq:1 + dq + W]) / dist
+        rr, qq = rows + dr, cols + dq
+        ok = (rr >= 0) & (rr < H) & (qq >= 0) & (qq < W) & (drop > best)
+        best = np.where(ok, drop, best)
+        tgt = np.where(ok, rr * W + qq, tgt)
+    tgt = tgt.ravel()
+    # flow accumulation, highest cells first
+    acc = np.ones(n)
+    order = np.argsort(-zf, kind="stable")
+    for c in order:
+        t = tgt[c]
+        if t >= 0: acc[t] += acc[c]
+    print(f"  flow routed in {time.time()-t0:.0f} s", flush=True)
+    # snap the gauge to the highest-flow cell nearby
+    gi = (mx(GAUGE[0]) - x0) / d; gj = (y1 - my(GAUGE[1])) / d
+    rad = int(math.ceil(SNAP_M / k / d))
+    j0, j1 = max(0, int(gj) - rad), min(H, int(gj) + rad + 1)
+    i0, i1 = max(0, int(gi) - rad), min(W, int(gi) + rad + 1)
+    A = acc.reshape(H, W)[j0:j1, i0:i1]
+    jj, ii = np.unravel_index(np.argmax(A), A.shape)
+    outlet = (j0 + jj) * W + (i0 + ii)
+    # everything upstream of the outlet
+    up = [[] for _ in range(0)]
+    src = np.flatnonzero(tgt >= 0)
+    order_t = np.argsort(tgt[src], kind="stable")
+    s_sorted = src[order_t]; t_sorted = tgt[src][order_t]
+    start = np.searchsorted(t_sorted, np.arange(n)); end = np.searchsorted(t_sorted, np.arange(n), side="right")
+    inb = np.zeros(n, bool); inb[outlet] = True; stack = [outlet]
+    while stack:
+        c = stack.pop()
+        for u in s_sorted[start[c]:end[c]]:
+            if not inb[u]:
+                inb[u] = True; stack.append(int(u))
+    mask = inb.reshape(H, W)
+    touches = bool(mask[0, :].any() or mask[-1, :].any() or mask[:, 0].any() or mask[:, -1].any())
+    ox = x0 + ((outlet % W) + 0.5) * d; oy = y1 - ((outlet // W) + 0.5) * d
+    print(f"  basin {mask.sum()} cells, touches edge: {touches}, {time.time()-t0:.0f} s", flush=True)
+    return mask, (lon_of(ox), lat_of(oy)), touches, acc.reshape(H, W)
 
 def main():
     B = basin()
@@ -126,6 +201,21 @@ def main():
             lines.append([int(lev), [[round(lon_of(px), 5), round(lat_of(py), 5)] for px, py in ln.coords]])
     (OUT / "contours.json").write_text(json.dumps(lines, separators=(",", ":")))
 
+    # drainage basin above the gauge
+    mask, outlet, touches, acc = delineate(z, d, k, x0, y1, W, H)
+    cs2 = plt.contour(xs, ys, mask.astype(float), levels=[0.5])
+    rings = sorted(cs2.allsegs[0], key=len, reverse=True)
+    ring = Polygon(rings[0]).simplify(d * 0.75)
+    cell_ft2 = CELL_FT ** 2
+    area_mi2 = float(mask.sum()) * cell_ft2 / 27878400
+    # flow paths with more than ~0.1 sq mi upstream, for checking the drainage pattern
+    sm = acc >= (0.1 * 27878400 / cell_ft2)
+    cs3 = plt.contour(xs, ys, sm.astype(float), levels=[0.5])
+    (OUT / "basin.json").write_text(json.dumps(dict(
+        areaSqMi=round(area_mi2, 2), outlet=[round(outlet[0], 6), round(outlet[1], 6)], touchesEdge=touches,
+        method="Priority-flood pit filling, D8 steepest-descent flow directions, all cells draining through the gauge (snapped to the highest-flow cell within %d m)" % SNAP_M,
+        polygon=[[round(lon_of(px), 5), round(lat_of(py), 5)] for px, py in ring.exterior.coords]), separators=(",", ":")))
+    print(f"lidar basin: {area_mi2:.2f} sq mi, outlet {outlet}, touches edge {touches}")
     meta = dict(bounds=[[lat_of(y0), lon_of(x0)], [lat_of(y1), lon_of(x1)]], grid=[W, H], cellFt=CELL_FT,
                 elevMin=round(zmin, 1), elevMax=round(zmax, 1), bufferMiles=1,
                 source="USGS 3DEP bare-earth DEM (1 m lidar, King County 2021, where available), resampled to 20 ft",

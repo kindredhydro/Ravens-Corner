@@ -72,6 +72,7 @@ const ROCK=[[-122.01653,47.38202],[-122.01655,47.38191],[-122.01689,47.38173],[-
 const PARCEL=[[-121.9695,47.35986],[-121.97089,47.35986],[-121.97123,47.35971],[-121.97383,47.35972],[-121.97384,47.35801],[-121.97379,47.35798],[-121.97178,47.35798],[-121.96888,47.35775],[-121.9681,47.35985],[-121.9695,47.35986]];
 const BASIN=[[-122.01101, 47.3598], [-122.00219, 47.35645], [-121.99546, 47.35734], [-121.99183, 47.35735], [-121.9834, 47.35312], [-121.97471, 47.3511], [-121.97108, 47.34943], [-121.96615, 47.34652], [-121.97946, 47.33749], [-121.9775, 47.33104], [-121.9832, 47.32944], [-121.97668, 47.31752], [-121.96086, 47.3118], [-121.94703, 47.32357], [-121.93279, 47.32704], [-121.90821, 47.33759], [-121.90566, 47.35102], [-121.89961, 47.3649], [-121.9271, 47.37423], [-121.95134, 47.37843], [-121.9582, 47.37471], [-121.96232, 47.36835], [-121.96724, 47.36754], [-121.97851, 47.36673], [-121.98734, 47.37105], [-121.99057, 47.37069], [-122.00378, 47.36652], [-122.00934, 47.36324], [-122.01101, 47.3598]];
 const ll=c=>c.map(p=>[p[1],p[0]]);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const GAUGES=[
   {id:'usgs',dir:'left',short:'USGS gauge 12118400',name:'USGS 12118400 Rock Creek at Hwy 516',kind:'Flow and rain gauge (USGS)',lat:47.36232,lon:-122.01095,color:'#0a5c4f',
    html:'Streamflow since 1956, rainfall since 2003.<br>Elevation about 560 ft; drainage area 11.2 sq mi.<br><a href="./">Flow and rainfall data</a> · <a href="https://waterdata.usgs.gov/monitoring-location/USGS-12118400/">USGS page</a>'},
@@ -100,6 +101,13 @@ fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{
   const cont=L.layerGroup();let got=false;
   cont.on('add',()=>{if(got)return;got=true;fetch('terrain/contours.json').then(r=>r.json()).then(C=>{const rend=L.canvas({padding:.3,pane:'terrain'});
     C.forEach(([z,c])=>{const big=z%100===0;L.polyline(ll(c),{renderer:rend,color:'#6b3e1e',weight:big?1.5:.6,opacity:big?.9:.55,interactive:false}).addTo(cont)})})});
+  fetch('terrain/basin.json').then(r=>r.ok?r.json():null).then(b=>{if(!b)return;
+    const lb=L.polygon(ll(b.polygon),{color:'#7b2cbf',weight:2.5,fill:false}).addTo(map)
+      .bindPopup(`<b>Basin above the USGS gauge, from lidar</b><br>${b.areaSqMi.toFixed(2)} sq mi (USGS: 11.2; deck: 11.6)<br><small>${esc(b.method)}.${b.touchesEdge?' <b>It reaches the edge of the lidar area, so it may be cut off.</b>':''}</small>`);
+    ctl.addOverlay(lb,'Basin from lidar');
+    const o=L.circleMarker([b.outlet[1],b.outlet[0]],{radius:4,color:'#7b2cbf',weight:2,fillColor:'#fff',fillOpacity:1}).bindTooltip('Lidar outlet (gauge snapped to the channel)').addTo(map);
+    addItem({layer:lb,name:`Basin from lidar: ${b.areaSqMi.toFixed(2)} sq mi`,kind:'Delineated from the 20 ft lidar grid',sw:'line',color:'#7b2cbf'});
+  }).catch(()=>{});
   ctl.addOverlay(hs,'Lidar hillshade');ctl.addOverlay(tint,'Lidar elevation colours');ctl.addOverlay(cont,'Lidar contours (20 ft, bold every 100 ft)');
   ro.addTo(map);
   const im=new Image();im.onload=()=>{
@@ -135,7 +143,9 @@ GAUGES.forEach(g=>{
   items.push({layer:m,name:g.name,kind:g.kind,sw:'',color:g.color});
 });
 map.fitBounds(L.featureGroup(items.map(i=>i.layer)).getBounds(),{padding:[30,30]});
-list.innerHTML=items.map((it,i)=>`<button type="button" data-i="${i}"><i class="sw ${it.sw}" style="background:${it.color}"></i><span><b>${it.name}</b><span>${it.kind}</span></span></button>`).join('');
+const renderList=()=>list.innerHTML=items.map((it,i)=>`<button type="button" data-i="${i}"><i class="sw ${it.sw}" style="background:${it.color}"></i><span><b>${it.name}</b><span>${it.kind}</span></span></button>`).join('');
+renderList();
+var addItem=it=>{items.push(it);renderList()};
 list.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const it=items[+b.dataset.i];
   if(it.layer.getLatLng)map.setView(it.layer.getLatLng(),15);else map.fitBounds(it.layer.getBounds(),{padding:[40,40],maxZoom:16});
   it.layer.openPopup();document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'})});
