@@ -45,13 +45,14 @@ h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
 .leaflet-popup-content a{color:#0a5c4f}
 .lbl{background:rgba(255,255,255,.88);border:0;box-shadow:0 1px 3px rgba(0,0,0,.3);font:600 12px Inter,sans-serif;color:#14201d;padding:2px 6px}
 .lbl::before{display:none}
+.elev{background:rgba(255,255,255,.92);color:#14201d;padding:4px 8px;border-radius:4px;font:600 13px Inter,sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 </style>
 </head>
 <body>
 <header class="band"><div class="wrap">
   <nav><a href="./">Flow and rainfall at the USGS gauge</a><a href="rain.html">Rainfall comparison</a><a href="map.html" aria-current="page">Map</a></nav>
   <h1>Ravens Corner study area</h1>
-  <p class="sub">The site (King County parcel 3022079009), Rock Creek from its headwaters to the Cedar River, its basin above the gauge, the USGS flow and rain gauge, and the two CoCoRaHS rain gauges.</p>
+  <p class="sub">The site (King County parcel 3022079009), Rock Creek from its headwaters to the Cedar River, its basin above the gauge, lidar terrain, the USGS flow and rain gauge, and the two CoCoRaHS rain gauges.</p>
 </div></header>
 
 <div id="map" role="region" aria-label="Map of the study area"></div>
@@ -60,6 +61,7 @@ h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
   <h2>Features</h2>
   <div class="list" id="list"></div>
   <p class="note" id="dist"></p>
+  <p class="note" id="lidarnote"></p>
   <p class="note">Sources: parcel outline from King County Parcels; basin outline traced from the project deck, georeferenced to Rock Creek; Rock Creek from King County hydrography (Streams layer); gauge locations from USGS and CoCoRaHS. Basemaps: USGS The National Map, Esri World Imagery and OpenStreetMap contributors.</p>
 </div></section>
 
@@ -88,7 +90,29 @@ const esri=L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/res
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,opacity:.7})]);
 const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'});
 const map=L.map('map',{layers:[topo],scrollWheelZoom:true});
-L.control.layers({'Topographic (USGS)':topo,'Imagery (Esri World Imagery, with roads and labels)':esri,'Imagery (USGS)':img,'Streets (OpenStreetMap)':osm},null,{collapsed:false}).addTo(map);
+const ctl=L.control.layers({'Topographic (USGS)':topo,'Imagery (Esri World Imagery, with roads and labels)':esri,'Imagery (USGS)':img,'Streets (OpenStreetMap)':osm},null,{collapsed:false}).addTo(map);
+map.createPane('terrain').style.zIndex=250;
+const ro=L.control({position:'bottomleft'});ro.onAdd=()=>{const d=L.DomUtil.create('div','elev');d.textContent='Lidar ground: move over the map';return d};
+fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{
+  if(!m)return;
+  const hs=L.imageOverlay('terrain/hillshade.png',m.bounds,{opacity:.7,pane:'terrain'}).addTo(map);
+  const tint=L.imageOverlay('terrain/tint.png',m.bounds,{opacity:.85,pane:'terrain'});
+  const cont=L.layerGroup();let got=false;
+  cont.on('add',()=>{if(got)return;got=true;fetch('terrain/contours.json').then(r=>r.json()).then(C=>{const rend=L.canvas({padding:.3,pane:'terrain'});
+    C.forEach(([z,c])=>{const big=z%100===0;L.polyline(ll(c),{renderer:rend,color:'#6b3e1e',weight:big?1.5:.6,opacity:big?.9:.55,interactive:false}).addTo(cont)})})});
+  ctl.addOverlay(hs,'Lidar hillshade');ctl.addOverlay(tint,'Lidar elevation colours');ctl.addOverlay(cont,'Lidar contours (20 ft, bold every 100 ft)');
+  ro.addTo(map);
+  const im=new Image();im.onload=()=>{
+    const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const cx=cv.getContext('2d');cx.drawImage(im,0,0);
+    const px=cx.getImageData(0,0,im.width,im.height).data,crs=map.options.crs;
+    const nw=crs.project(L.latLng(m.bounds[1][0],m.bounds[0][1])),se=crs.project(L.latLng(m.bounds[0][0],m.bounds[1][1]));
+    const read=ll=>{const p=crs.project(ll);const i=Math.floor((p.x-nw.x)/(se.x-nw.x)*im.width),j=Math.floor((p.y-nw.y)/(se.y-nw.y)*im.height);
+      if(i<0||j<0||i>=im.width||j>=im.height)return null;const k=(j*im.width+i)*4;return px[k+3]?(px[k]*256+px[k+1])/10:null};
+    const show=e=>{const z=read(e.latlng);ro.getContainer().textContent=z==null?'Lidar ground: outside the lidar area':`Lidar ground: ${z.toFixed(1)} ft (NAVD 88)`};
+    map.on('mousemove',show);map.on('click',show);
+  };im.src='terrain/dem.png';
+  document.getElementById('lidarnote').textContent=`Lidar: ${m.source}, covering the basin plus ${m.bufferMiles} mile around it. Ground elevations run from ${Math.round(m.elevMin)} to ${Math.round(m.elevMax)} ft.`;
+}).catch(()=>{});
 L.control.scale({imperial:true,metric:false}).addTo(map);
 const items=[];
 const basin=L.polygon(ll(BASIN),{color:'#b06a2c',weight:2.5,dashArray:'8 5',fillColor:'#f0c9a0',fillOpacity:.22}).addTo(map)
