@@ -132,9 +132,9 @@ function bars(){
   const c=comp(),med=median(c.map(w=>w.mean)),mv=median(c.map(w=>w.vol)),mo=median(c.filter(w=>per(w.wy)==='old').map(w=>w.mean)),mn=median(c.filter(w=>per(w.wy)==='new').map(w=>w.mean));
   const col=w=>w.complete?PER[per(w.wy)].col:CUR;
   Plotly.react('bars',[{x:years.map(w=>String(w.wy)),y:years.map(w=>w.vol),type:'bar',marker:{color:years.map(col),pattern:{shape:years.map(w=>w.complete?'':'/'),fgcolor:dark?'#191919':'#ffffff'}},
-      text:years.map(w=>Math.round(w.vol/100)/10+'k'),textposition:'outside',textfont:{color:ink,size:11},cliponaxis:false,
+      text:years.map(w=>(w.vol/1000).toFixed(1)+'k'),textposition:'outside',textfont:{color:ink,size:11},cliponaxis:false,
       customdata:years.map(w=>[w.days,w.mean]),hovertemplate:'WY%{x}<br>%{y:,.0f} acre-ft from %{customdata[0]} days<br>Mean %{customdata[1]:.1f} cfs<extra></extra>'}],
-    Object.assign(layout('Annual flow volume (acre-ft)',{rangemode:'tozero',tickformat:',.0f'}),{showlegend:false,bargap:.3,xaxis:{type:'category',tickangle:-60,tickfont:{color:ink,size:11},title:{text:'Water year',font:{color:mute}}},
+    Object.assign(layout('Annual flow volume (acre-ft)',{rangemode:'tozero',tickformat:',.0f'}),{uniformtext:{minsize:10,mode:'show'},showlegend:false,bargap:.3,xaxis:{type:'category',tickangle:-60,tickfont:{color:ink,size:11},title:{text:'Water year',font:{color:mute}}},
       shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:mv,y1:mv,line:{color:ink,width:2,dash:'dash'}}],
       margin:{l:64,r:16,t:34,b:84},annotations:[{xref:'paper',yref:'paper',x:1,y:1.02,yanchor:'bottom',xanchor:'right',showarrow:false,text:`Dashed line: median annual flow ${Math.round(mv).toLocaleString()} acre-ft (${c.length} complete water years)`,font:{color:ink,size:13}}]}),cfg);
   const af=v=>Math.round(v).toLocaleString()+' acre-ft',vo=median(c.filter(w=>per(w.wy)==='old').map(w=>w.vol)),vn=median(c.filter(w=>per(w.wy)==='new').map(w=>w.vol));
