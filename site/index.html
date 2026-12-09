@@ -117,16 +117,16 @@ fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{
   Promise.all(['data/basin_edited.json','terrain/basin_burned.json'].map(f=>fetch(f).then(r=>r.ok?r.json():null).catch(()=>null))).then(([ed,b])=>{
     if(!b&&!ed)return;
     const pub=ed?ed.geometry.coordinates[0].slice(0,-1):b.polygon,src=ed?'published':'lidar';
-    const lb=L.polygon(ll(pub),{color:'#1b998b',weight:3,fillColor:'#1b998b',fillOpacity:.12}).addTo(map)
+    const lb=L.polygon(ll(pub),{color:'#1b998b',weight:3,fill:false}).addTo(map)
       .bindTooltip('Rock Creek basin',{sticky:true,className:'lbl'});
     const pop=()=>lb.bindPopup(`<b>Rock Creek basin above the USGS gauge</b><br>${sqmi(lb.getLatLngs()[0]).toFixed(2)} sq mi (USGS: 11.2; deck: 11.6)<br><small>Delineated from the 3DEP lidar with Rock Creek burned in, then edited by hand.</small>`);pop();lb.on('popupopen',pop);
     ctl.addOverlay(lb,'Rock Creek basin');
-    addItem({layer:lb,name:'Rock Creek basin',kind:'Above the USGS gauge, lidar delineation edited by hand',sw:'box basin',color:'#1b998b'});
+    addItem({layer:lb,name:'Rock Creek basin',kind:'Above the USGS gauge, lidar delineation edited by hand',sw:'line',color:'#1b998b'});
     setupEdit(lb,src);
     fetch('terrain/basin_transducer.json').then(r=>r.ok?r.json():null).then(t=>{if(!t)return;
       const raw=turf.polygon([[...t.polygon,t.polygon[0]].map(([x,y])=>[x,y])]);
-      const tl=L.geoJSON(null,{style:{color:'#e6a100',weight:3,fillColor:'#e6a100',fillOpacity:.18}}).addTo(map).bindTooltip('Basin above the transducer',{sticky:true,className:'lbl'});
-      const it={layer:tl,name:'Basin above the stream transducer',kind:'',sw:'box',color:'#e6a100'};
+      const tl=L.geoJSON(null,{style:{color:'#e6a100',weight:3,fill:false}}).addTo(map).bindTooltip('Basin above the transducer',{sticky:true,className:'lbl'});
+      const it={layer:tl,name:'Basin above the stream transducer',kind:'',sw:'line',color:'#e6a100'};
       let q=0;window.basinChanged=()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;
         const P=lb.getLatLngs()[0].map(p=>[p.lng,p.lat]);P.push(P[0]);let g=null;
         try{g=turf.intersect(raw,turf.polygon([P]))}catch(e){g=raw}
