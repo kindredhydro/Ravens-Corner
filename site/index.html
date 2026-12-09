@@ -188,10 +188,10 @@ const well=L.circleMarker([47.35869,-121.9703],{radius:7,color:'#fff',weight:2,f
   .bindPopup('<b>On-site well</b><br>Installed 1999 (32 ft), deepened 2000 to 56 ft. Clay and boulders to 8 ft, till and boulders to 25 ft, gravel 25 to 56 ft.<br>Depth to water: 21 ft (elev. 609) Nov 1999; 33 ft (elev. 597) Oct 2000; about 32.5 ft (elev. 598.6) Sept 2, 2026.<br><small>Located from slides 10 and 17; position within about 5 m.</small>')
   .bindTooltip('Well',{permanent:true,direction:'right',offset:[8,0],className:'lbl'});
 items.push({layer:well,name:'On-site well',kind:'Water table at elev. 598.6 ft on Sept 2, 2026',sw:'',color:'#c0392b'});
-const culv=L.polyline([[47.35785,-121.97064],[47.35763,-121.97075]],{color:'#111',weight:6}).addTo(map)
+const culv=L.polyline([[47.35785,-121.97064],[47.35763,-121.97075]],{color:'#e6a100',weight:6}).addTo(map)
   .bindPopup('<b>Culvert under SE Kent-Kangley Road</b><br>Invert elevation 619 ft. Recently excavated; no erosion or deposition seen on Sept 2, 2026.<br><small>Located from slides 10 and 17, then moved about 20 ft east to where the lidar ground is about 620 ft.</small>')
   .bindTooltip('Culvert',{permanent:true,direction:'left',offset:[-8,0],className:'lbl'});
-items.push({layer:culv,name:'Culvert under SE Kent-Kangley Rd',kind:'Invert elevation 619 ft',sw:'line',color:'#111'});
+items.push({layer:culv,name:'Culvert under SE Kent-Kangley Rd',kind:'Invert elevation 619 ft',sw:'line',color:'#e6a100'});
 const tdx=L.circleMarker([47.35608,-121.97047],{radius:7,color:'#fff',weight:2,fillColor:'#e6a100',fillOpacity:1}).addTo(map)
   .bindPopup('<b>Rock Creek stream transducer</b><br>Transducer elevation about 618 ft; creek bed near the site about 621 ft. Creek dry here on Sept 2, 2026.<br><small>Located from slide 17.</small>')
   .bindTooltip('Stream transducer',{permanent:true,direction:'bottom',offset:[0,8],className:'lbl'});
