@@ -51,6 +51,7 @@ h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
 #ebtn{background:#1b998b;color:#fff;border-color:#1b998b}
 .vh{background:#fff;border:2px solid #1b998b;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.3)}.vh.sel{background:#ff6f59;border-color:#fff}.vh.mid{background:#ccc;border-color:#666;opacity:.85}
 .elev{background:rgba(255,255,255,.92);color:#14201d;padding:4px 8px;border-radius:4px;font:600 13px Inter,sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.bnote{background:rgba(255,255,255,.94);box-shadow:0 1px 4px rgba(0,0,0,.35);border-radius:6px;padding:8px 30px 8px 10px;max-width:330px;font:13px/1.4 Inter,sans-serif;color:#14201d;position:relative}.bnote b{display:block;margin-bottom:2px}.bnote button{position:absolute;top:4px;right:4px;width:22px;height:22px;min-height:0;padding:0;border:0;background:transparent;font-size:16px;line-height:1;cursor:pointer;color:#14201d}.bnote.min{padding:4px 8px;max-width:none}.bnote.min p,.bnote.min button{display:none}.bnote.min b{margin:0;cursor:pointer}
 </style>
 </head>
 <body>
@@ -106,6 +107,10 @@ const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:
 const map=L.map('map',{layers:[topo],scrollWheelZoom:true,maxZoom:20});
 const ctl=L.control.layers({'Topographic (USGS)':topo,'Imagery (Esri World Imagery, with roads and labels)':esri,'Streets (OpenStreetMap)':osm},null,{collapsed:false}).addTo(map);
 map.createPane('terrain').style.zIndex=250;
+const bn=L.control({position:'topleft'});bn.onAdd=()=>{const d=L.DomUtil.create('div','bnote');
+  d.innerHTML='<b>About the basin boundaries</b><p style="margin:0">The basins shown on this map are defined by topography. The groundwater flow basins have a different shape and are likely much smaller. It is believed that groundwater from some of the topographic basins flows to both the Cedar River and the Green River.</p><button type="button" aria-label="Hide note" title="Hide note">×</button>';
+  d.querySelector('button').onclick=e=>{e.stopPropagation();d.classList.add('min')};d.querySelector('b').onclick=()=>d.classList.remove('min');
+  L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);return d};bn.addTo(map);
 const ro=L.control({position:'bottomleft'});ro.onAdd=()=>{const d=L.DomUtil.create('div','elev');d.textContent='Lidar ground: move over the map';return d};
 fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{
   if(!m)return;
