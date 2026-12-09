@@ -119,7 +119,7 @@ fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{
     const pub=ed?ed.geometry.coordinates[0].slice(0,-1):b.polygon,src=ed?'published':'lidar';
     const lb=L.polygon(ll(pub),{color:'#1b998b',weight:3,fill:false}).addTo(map)
       .bindTooltip('Rock Creek basin',{sticky:true,className:'lbl'});
-    const pop=()=>lb.bindPopup(`<b>Rock Creek basin above the USGS gauge</b><br>${sqmi(lb.getLatLngs()[0]).toFixed(2)} sq mi (USGS: 11.2; deck: 11.6)<br><small>Delineated from the 3DEP lidar with Rock Creek burned in, then edited by hand.</small>`);pop();lb.on('popupopen',pop);
+    const pop=()=>lb.bindPopup(`<b>Rock Creek basin above the USGS gauge</b><br>${sqmi(lb.getLatLngs()[0]).toFixed(2)} sq mi (USGS Estimate: 11.2)<br><small>Delineated from the 3DEP lidar with Rock Creek burned in, then edited by hand.</small>`);pop();lb.on('popupopen',pop);
     ctl.addOverlay(lb,'Rock Creek basin');
     addItem({layer:lb,name:'Rock Creek basin',kind:'Above the USGS gauge, lidar delineation edited by hand',sw:'line',color:'#1b998b'});
     setupEdit(lb,src);
