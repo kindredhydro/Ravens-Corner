@@ -51,9 +51,13 @@ td details{max-width:60ch}td summary{cursor:pointer}td details p{font-size:13px;
 .elev{background:rgba(255,255,255,.92);color:#14201d;padding:4px 8px;border-radius:4px;font:600 13px Inter,sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .extlab{display:flex;flex-direction:column;align-items:center;pointer-events:none}.extlab span{background:rgba(255,255,255,.9);box-shadow:0 1px 3px rgba(0,0,0,.3);font:600 12px Inter,sans-serif;color:#14201d;padding:2px 6px;white-space:nowrap}
 #units tr.sub td{background:var(--panel)}
+.lakelab span{position:absolute;transform:translate(-50%,-50%);text-align:center;white-space:nowrap;font:600 11px/1.2 Inter,sans-serif;color:#0d47a1;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;pointer-events:none}
+.xsn{background:#fff;border:2px solid #6a1b9a;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.3);cursor:move}.xsend{font:700 13px Inter,sans-serif;color:#6a1b9a;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;pointer-events:none}.xsend span{position:absolute;transform:translate(-50%,-150%)}
+#xs{width:100%;height:clamp(300px,42vh,460px)}.xsbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0 8px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Turf.js/6.5.0/turf.min.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 </head>
 <body>
 <header class="band"><div class="wrap">
@@ -72,6 +76,12 @@ td details{max-width:60ch}td summary{cursor:pointer}td details p{font-size:13px;
   </div>
   <div id="map"></div>
   <p class="note">Each unit gets its own colour by default; the Colours menu switches to the Washington Geological Survey's own colours, which colour by rock type (all glacial drift alike, for example). Every polygon is labelled. Each quadrangle keeps its own mapper's units, so the same letter code can mean different things on either side of a quadrangle edge: most of the basin is the Cumberland quadrangle of Vine (1969), a coal-resources map that separates Vashon terrace gravel and stratified drift (Qt, outwash-type deposits) from undivided glacial drift (Qg) but does not map till on its own. Faults are dashed where inferred or concealed. The site test pits found recessional outwash under 2 to 7 ft of silty sand.</p>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Cross section A–A′</h2>
+  <p class="note">The same line as on the Map page (moving it on either page moves it on both, in this browser). Ground surface from the lidar, the geologic unit at the surface as a coloured band along the bottom, and an estimated water table that meets the lake surfaces, the on-site well (600 ft) and Rock Creek at the USGS gauge (559 ft), interpolated in straight lines between them. Drag the purple nodes (about 2,000 ft apart) to move the line.</p>
+  <div class="xsbar"><button type="button" id="xsreset">Reset line</button><span class="note" id="xsinfo"></span></div>
+  <div id="xs"><p class="note" style="padding:20px">Loading the lidar…</p></div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>Map units</h2>
@@ -150,6 +160,7 @@ fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{if(!m)return;
       if(i<0||j<0||i>=im.width||j>=im.height)return null;const k=(j*im.width+i)*4;return px[k+3]?(px[k]*256+px[k+1])/10:null};
     const show=e=>{const z=read(e.latlng);ro.getContainer().textContent=z==null?'Lidar ground: outside the lidar area':`Lidar ground: ${z.toFixed(1)} ft (NAVD 88)`};
     map.on('mousemove',show);map.on('click',show);
+    demRead=read;lakes(px,im.width,im.height,nw,se,crs);xsUpdate();
   };im.src='terrain/dem.png';
 }).catch(()=>{});
 
@@ -190,6 +201,100 @@ const basinReady=Promise.all(['data/basin_edited.json','terrain/basin_burned.jso
 const clip=(f,poly)=>{try{return turf.intersect(f,poly)}catch(e){return null}};
 const area=f=>f?turf.area(f):0;
 const rgba=c=>c?`rgb(${c[0]},${c[1]},${c[2]})`:'#cccccc';
+// ---- cross section A–A′: draggable line, lidar ground profile and an interpolated water table
+let demRead=null;const LAKES=[];let GEO=[];
+const XS_KEY='rc_xsec_v1',XS_DEF=[[47.36232,-122.01095],[47.35869,-121.9703],[47.35195,-121.94138],[47.33086,-121.92251]],NODE_FT=2000,FT=0.3048;
+const XS_CTL=[{name:'On-site well',ll:[47.35869,-121.9703],z:600},{name:'Rock Creek at USGS gauge',ll:[47.36232,-122.01095],z:559}];
+function xsDensify(P){const out=[P[0]];for(let i=1;i<P.length;i++){const a=L.latLng(P[i-1]),b=L.latLng(P[i]),n=Math.max(1,Math.round(map.distance(a,b)/FT/NODE_FT));
+  for(let k=1;k<=n;k++)out.push([a.lat+(b.lat-a.lat)*k/n,a.lng+(b.lng-a.lng)*k/n])}return out}
+let xsPts;try{const sv=JSON.parse(localStorage.getItem(XS_KEY)||'null');xsPts=Array.isArray(sv)&&sv.length>1?sv:null}catch(e){}
+if(!xsPts)xsPts=xsDensify(XS_DEF);
+const xsLine=L.polyline(xsPts,{color:'#6a1b9a',weight:3,opacity:.9,dashArray:'10 6'}).addTo(map).bindTooltip('Cross section A–A′',{sticky:true,className:'lbl'});
+const xsNodes=L.layerGroup().addTo(map),xsEnds=L.layerGroup().addTo(map),xsHov=L.circleMarker([0,0],{radius:6,color:'#fff',weight:2,fillColor:'#6a1b9a',fillOpacity:1,interactive:false});
+const xsLayer=L.layerGroup([xsLine,xsNodes,xsEnds]).addTo(map);ctl.addOverlay(xsLayer,'Cross section A–A′ (drag the nodes)');
+function xsDraw(){xsNodes.clearLayers();xsEnds.clearLayers();xsLine.setLatLngs(xsPts);
+  xsPts.forEach((p,i)=>{const h=L.marker(p,{icon:L.divIcon({className:'xsn',iconSize:[12,12]}),draggable:true,keyboard:false,title:'Drag to move the cross section'}).addTo(xsNodes);
+    h.on('drag',e=>{const q=e.target.getLatLng();xsPts[i]=[q.lat,q.lng];xsLine.setLatLngs(xsPts);xsEndLabels();xsSoon()});
+    h.on('dragend',()=>{try{localStorage.setItem(XS_KEY,JSON.stringify(xsPts.map(p=>[+p[0].toFixed(6),+p[1].toFixed(6)])))}catch(e){}xsUpdate()})});xsEndLabels()}
+function xsEndLabels(){xsEnds.clearLayers();[['A',xsPts[0]],['A′',xsPts.at(-1)]].forEach(([t,p])=>L.marker(p,{interactive:false,keyboard:false,icon:L.divIcon({className:'xsend',html:`<span>${t}</span>`,iconSize:[0,0]})}).addTo(xsEnds))}
+let xsQ=0;const xsSoon=()=>{if(xsQ)return;xsQ=setTimeout(()=>{xsQ=0;xsUpdate()},120)};
+document.getElementById('xsreset').onclick=()=>{try{localStorage.removeItem(XS_KEY)}catch(e){}xsPts=xsDensify(XS_DEF);xsDraw();xsUpdate()};
+function xsUpdate(){
+  const box=document.getElementById('xs');if(!demRead)return;
+  // sample every 20 ft along the line
+  const S=[];let D=0;
+  for(let i=1;i<xsPts.length;i++){const a=L.latLng(xsPts[i-1]),b=L.latLng(xsPts[i]),len=map.distance(a,b)/FT,n=Math.max(1,Math.ceil(len/20));
+    for(let k=(i===1?0:1);k<=n;k++){const t=k/n,ll=L.latLng(a.lat+(b.lat-a.lat)*t,a.lng+(b.lng-a.lng)*t);S.push({d:D+len*t,ll,g:demRead(ll)})}D+=len}
+  // lake spans: samples inside a mapped lake take the lake's lidar water surface
+  const ctlPts=[],spans=[];
+  LAKES.forEach(k=>{let run=null;S.forEach((s,i)=>{const x=s.ll.lng,y=s.ll.lat,inb=x>=k.bb[0]&&x<=k.bb[2]&&y>=k.bb[1]&&y<=k.bb[3]&&turf.booleanPointInPolygon([x,y],k.f);
+    if(inb){s.lake=k;if(!run)run={k,d0:s.d,d1:s.d};run.d1=s.d}else if(run){spans.push(run);run=null}});if(run)spans.push(run)});
+  spans.forEach(r=>{ctlPts.push({d:r.d0,z:r.k.z,name:(r.k.nm||'Lake')+' '+Math.round(r.k.z)+' ft'});if(r.d1>r.d0)ctlPts.push({d:r.d1,z:r.k.z,name:''})});
+  // point controls within 500 ft of the line
+  XS_CTL.forEach(c=>{let best=null;S.forEach(s=>{const dd=map.distance(s.ll,L.latLng(c.ll))/FT;if(!best||dd<best.dd)best={dd,d:s.d}});if(best&&best.dd<=500)ctlPts.push({d:best.d,z:c.z,name:`${c.name} ${c.z} ft`,off:best.dd})});
+  ctlPts.sort((a,b)=>a.d-b.d);
+  const wt=S.map(s=>{if(ctlPts.length<2)return null;if(s.d<ctlPts[0].d||s.d>ctlPts.at(-1).d)return null;let j=1;while(j<ctlPts.length&&ctlPts[j].d<s.d)j++;
+    const a=ctlPts[j-1],b=ctlPts[Math.min(j,ctlPts.length-1)],z=b.d>a.d?a.z+(b.z-a.z)*(s.d-a.d)/(b.d-a.d):a.z;return s.g!=null?Math.min(z,s.g):z});
+  const gs=S.map(s=>s.g).filter(v=>v!=null);
+  document.getElementById('xsinfo').textContent=`Length ${Math.round(D).toLocaleString()} ft, ${xsPts.length} nodes. Water-table control points on this line: ${ctlPts.filter(c=>c.name).map(c=>c.name).join(', ')||'none (move the line through the well, the gauge or a lake)'}.`;
+  // geologic unit at the surface along the line, as a coloured band under the ground profile
+  const GB=[];if(GEO.length){let cur=null;S.forEach(s=>{const x=s.ll.lng,y=s.ll.lat;let hit=null;for(const g of GEO){if(x<g.bb[0]||x>g.bb[2]||y<g.bb[1]||y>g.bb[3])continue;if(turf.booleanPointInPolygon([x,y],g.f)){hit=g;break}}
+    const k=hit?hit.f.properties.key:null;if(!cur||cur.k!==k){cur={k,d0:s.d,d1:s.d,u:hit?window.__U[k]:null};GB.push(cur)}else cur.d1=s.d});}
+  if(!window.Plotly){box.innerHTML='<p class="note" style="padding:20px">The chart library could not load.</p>';return}
+  const ink=getComputedStyle(document.body).color,ax={gridcolor:'rgba(128,128,128,.25)',zerolinecolor:'rgba(128,128,128,.25)',color:ink};
+  const lo=Math.floor((Math.min(...gs,...ctlPts.map(c=>c.z))-60)/50)*50,hi=Math.ceil((Math.max(...gs)+20)/50)*50;
+  const X=S.map(s=>Math.round(s.d));
+  const tr=[{x:X,y:S.map(s=>s.g),type:'scatter',mode:'lines',name:'Ground surface (lidar)',line:{color:'#8d6e63',width:2},fill:'tozeroy',fillcolor:'rgba(161,136,127,.35)',hovertemplate:'%{x:,} ft: ground %{y:.1f} ft<extra></extra>'},
+    {x:X,y:wt,type:'scatter',mode:'lines',name:'Estimated water table',line:{color:'#1565c0',width:2,dash:'dash'},connectgaps:false,hovertemplate:'%{x:,} ft: water table %{y:.1f} ft<extra></extra>'}];
+  spans.forEach((r,i)=>tr.push({x:[r.d0,r.d1],y:[r.k.z,r.k.z],type:'scatter',mode:'lines',name:'Lake surface',showlegend:i===0,line:{color:'#1e88e5',width:6},hoverinfo:'skip'}));
+  const pc=ctlPts.filter(c=>c.name);
+  tr.push({x:pc.map(c=>c.d),y:pc.map(c=>c.z),text:pc.map(c=>c.name),type:'scatter',mode:'markers+text',textposition:pc.map(c=>c.d<0.1*D?'top right':c.d>0.9*D?'top left':'top center'),textfont:{size:11,color:ink},name:'Water-table control',marker:{size:9,color:'#0d47a1',line:{color:'#fff',width:1}},hovertemplate:'%{text}<extra></extra>'});
+  const bh=(hi-lo)*0.07,shapes=GB.filter(r=>r.u).map(r=>({type:'rect',xref:'x',yref:'y',x0:r.d0,x1:Math.max(r.d1,r.d0+20),y0:lo,y1:lo+bh,fillcolor:fillOf(r.u),line:{width:.5,color:'#333'}}));
+  const blab=GB.filter(r=>r.u&&r.d1-r.d0>0.03*D).map(r=>({x:(r.d0+r.d1)/2,y:lo+bh/2,xref:'x',yref:'y',text:esc(r.u.code),showarrow:false,font:{size:10,color:'#14201d'}}));
+  if(GB.some(r=>r.u))tr.push({x:GB.filter(r=>r.u).map(r=>(r.d0+r.d1)/2),y:GB.filter(r=>r.u).map(()=>lo+bh/2),text:GB.filter(r=>r.u).map(r=>`${r.u.code}: ${r.u.name||r.u.sym} (${Math.round(r.d0).toLocaleString()}–${Math.round(r.d1).toLocaleString()} ft)`),type:'scatter',mode:'markers',marker:{size:1,opacity:0},showlegend:false,hovertemplate:'%{text}<extra></extra>'});
+  if(!box.data)box.innerHTML='';
+  Plotly.react(box,tr,{margin:{l:64,r:20,t:30,b:56},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,sans-serif',color:ink,size:13},
+    legend:{orientation:'h',y:1.12,x:0},hovermode:'x unified',
+    xaxis:{...ax,title:{text:'Distance along A–A′ (ft)'},tickformat:',',range:[0,D]},yaxis:{...ax,title:{text:'Elevation (ft, NAVD 88)'},range:[lo,hi]},
+    shapes,annotations:[...blab,{x:0,y:hi,xref:'x',yref:'y',text:'A',showarrow:false,xanchor:'left',yanchor:'top',font:{size:14,color:'#6a1b9a'}},{x:D,y:hi,xref:'x',yref:'y',text:'A′',showarrow:false,xanchor:'right',yanchor:'top',font:{size:14,color:'#6a1b9a'}}]},
+    {responsive:true,displaylogo:false,toImageButtonOptions:{filename:'ravens-corner-cross-section'}});
+  if(!box._xsHook){box._xsHook=1;box.on('plotly_hover',e=>{const d=e.points[0].x,s=xsS.reduce((a,b)=>Math.abs(b.d-d)<Math.abs(a.d-d)?b:a);xsHov.setLatLng(s.ll).addTo(map)});box.on('plotly_unhover',()=>xsHov.remove())}
+  xsS=S;
+}
+let xsS=[];
+xsDraw();
+
+// ---- mapped lakes (King County hydrography, lake or pond) inside the lidar extent, with water-surface elevation from the lidar DEM
+function lakes(px,W,H,nw,se,crs){
+  const ring=BASIN.map(p=>[p[0],p[1]]);if(ring[0][0]!==ring.at(-1)[0]||ring[0][1]!==ring.at(-1)[1])ring.push(ring[0]);
+  const ext=turf.buffer(turf.polygon([ring]),1,{units:'miles',steps:16}),bb=turf.bbox(ext);
+  const url='https://gismaps.kingcounty.gov/arcgis/rest/services/Hydro/KingCo_Hydrographic/MapServer/2/query?where='+encodeURIComponent("FEAT_TYPE='Lake or pond'")+
+    `&geometry=${bb.join(',')}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME,FEAT_TYPE&outSR=4326&f=geojson`;
+  fetch(url).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.features)return;
+    const lay=L.layerGroup(),rows=[];
+    j.features.forEach(f=>{let g;try{g=turf.intersect(f,ext)}catch(e){g=null}if(!g)return;
+      if(!turf.booleanPointInPolygon(turf.pointOnFeature(f),ext))return;   // lake must lie inside the extent
+      // DEM pixels inside the lake: median is the lidar water surface (hydro-flattened)
+      const b=turf.bbox(f),p0=crs.project(L.latLng(b[3],b[0])),p1=crs.project(L.latLng(b[1],b[2]));
+      const i0=Math.max(0,Math.floor((p0.x-nw.x)/(se.x-nw.x)*W)),i1=Math.min(W-1,Math.ceil((p1.x-nw.x)/(se.x-nw.x)*W));
+      const j0=Math.max(0,Math.floor((p0.y-nw.y)/(se.y-nw.y)*H)),j1=Math.min(H-1,Math.ceil((p1.y-nw.y)/(se.y-nw.y)*H));
+      const v=[];for(let jj=j0;jj<=j1;jj++)for(let ii=i0;ii<=i1;ii++){const k=(jj*W+ii)*4;if(!px[k+3])continue;
+        const ll=crs.unproject(L.point(nw.x+(ii+.5)/W*(se.x-nw.x),nw.y+(jj+.5)/H*(se.y-nw.y)));if(turf.booleanPointInPolygon([ll.lng,ll.lat],f))v.push((px[k]*256+px[k+1])/10)}
+      if(!v.length){const c=turf.pointOnFeature(f).geometry.coordinates,pp=crs.project(L.latLng(c[1],c[0]));const ii=Math.floor((pp.x-nw.x)/(se.x-nw.x)*W),jj=Math.floor((pp.y-nw.y)/(se.y-nw.y)*H),k=(jj*W+ii)*4;if(ii>=0&&jj>=0&&ii<W&&jj<H&&px[k+3])v.push((px[k]*256+px[k+1])/10)}
+      if(!v.length)return;v.sort((x,y)=>x-y);const z=v[v.length>>1],nm=(f.properties.NAME||'').trim(),ac=turf.area(f)/4046.8564224;
+      const kind='Lake or pond';
+      const lp=L.geoJSON(f,{style:{color:'#1565c0',weight:1.5,fillColor:'#64b5f6',fillOpacity:.35}})
+        .bindPopup(`<b>${esc(nm||kind)}</b><br>Water surface about ${Math.round(z)} ft (NAVD 88)<br>${ac<10?ac.toFixed(1):Math.round(ac).toLocaleString()} acres<br><small>Outline: King County hydrography (lakes and ponds, 2015 aerial mapping). Elevation: median of ${v.length} lidar cells inside the outline (20 ft grid, USGS 3DEP 1 m lidar, King County 2021).</small>`);
+      lp.bindTooltip(`${nm?esc(nm)+': ':''}${Math.round(z)} ft`,{sticky:true,className:'lbl'});
+      const c=turf.pointOnFeature(f).geometry.coordinates;
+      LAKES.push({f,z,nm,bb:turf.bbox(f)});
+      if(ac<1){lay.addLayer(lp);rows.push(nm);return}   // ponds under 1 acre: elevation on hover and click only
+      const lab=L.marker([c[1],c[0]],{interactive:false,keyboard:false,icon:L.divIcon({className:'lakelab',html:`<span>${nm?esc(nm)+'<br>':''}${Math.round(z)} ft</span>`,iconSize:[0,0]})});
+      lay.addLayer(lp);lay.addLayer(lab);rows.push(nm)});
+    xsUpdate();
+    if(!rows.length)return;lay.addTo(map);ctl.addOverlay(lay,'Lakes with lidar water-surface elevation (ft)');
+  }).catch(()=>{});
+}
 let geoL=null,labL=L.layerGroup();
 // distinct colours by unit code (WGS colours group all drift alike)
 const PAL={Qt:'#f2b632',Qpo:'#ffd97a','Qvr(1)':'#f08a4b','Qvr(2)':'#d9663a',Qpf:'#c9a227',Qg:'#9575cd',Qgt:'#5e35b1',Qal:'#fff59d',Qyal:'#f3e5ab',
@@ -255,9 +360,10 @@ async function run(){
     `<tr><td><b>Total</b></td><td></td><td></td><td></td><td></td><td><b>${Math.round(tB/AC).toLocaleString()}</b></td><td>100</td><td><b>${Math.round(tT/AC).toLocaleString()}</b></td><td>100</td><td><b>${Math.round(tE/AC).toLocaleString()}</b></td><td>100</td></tr></tbody>`;
   $('srcs').previousElementSibling.insertAdjacentHTML('beforeend',' Map abbreviations: C = Cumberland, H = Hobart, BD = Black Diamond, MV = Maple Valley.');
   const seen=new Set();$('srcs').innerHTML=G.sources.filter(s=>!seen.has(s.pub)&&seen.add(s.pub)).map(s=>`<li>${esc(s.citation)} <a href="${esc(s.link)}">${esc(s.link)}</a></li>`).join('');
+  GEO=feats.map(f=>({f,bb:turf.bbox(f)}));xsUpdate();
   status(`Loaded ${feats.length} geologic unit polygons and ${faults.length} fault segments from the Washington Geological Survey 1:24,000 map.`);
 }
-$('pal').addEventListener('change',()=>{if(!geoL)return;geoL.setStyle(f=>({fillColor:fillOf(window.__U[f.properties.key])}));document.querySelectorAll('#units .sw[data-k]').forEach(e=>e.style.background=fillOf(window.__U[e.dataset.k]))});
+$('pal').addEventListener('change',()=>{if(!geoL)return;xsUpdate();geoL.setStyle(f=>({fillColor:fillOf(window.__U[f.properties.key])}));document.querySelectorAll('#units .sw[data-k]').forEach(e=>e.style.background=fillOf(window.__U[e.dataset.k]))});
 $('op').addEventListener('input',()=>geoL&&geoL.setStyle({fillOpacity:$('op').value/100}));
 $('labs').addEventListener('change',()=>$('labs').checked?labL.addTo(map):labL.remove());
 run().catch(e=>status((e.message||String(e))+(e instanceof TypeError?' Check your internet connection.':''),true));
