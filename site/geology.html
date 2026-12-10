@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ravens Corner</title>
-<meta name="claude:search" content="A map of the surficial geology of the Ravens Corner study area from the Washington Geological Survey 1:100,000 geologic map, clipped to the 1-m lidar extent, over a lidar hillshade, with unit areas for the Rock Creek basin.">
+<meta name="claude:search" content="A map of the surficial geology of the Ravens Corner study area from the Washington Geological Survey 1:24,000 surface geology, clipped to the 1-m lidar extent, over a lidar hillshade, with unit areas for the Rock Creek basin.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -56,8 +56,8 @@ td details{max-width:60ch}td summary{cursor:pointer}td details p{font-size:13px;
 <header class="band"><div class="wrap">
   <nav><a href="./">Map</a><a href="flow.html">Rock Creek Flow and Rainfall</a><a href="annual.html">Annual and Monthly Flow Summary</a><a href="rain.html">Rainfall</a><a href="highflow.html">Rainfall and Flow Analysis</a><a href="recharge.html">Groundwater Recharge</a><a href="geology.html" aria-current="page">Geology Map</a></nav>
   <h1>Geology Map</h1>
-  <p class="sub">Surficial geology across the 1-m lidar extent (the Rock Creek basin plus 1 mile), from the Washington Geological Survey's 1:100,000 geologic map, downloaded live from the <a href="https://gis.dnr.wa.gov/site1/rest/services/Public_Geology/100K_Surface_Geology_WA_GeMS/FeatureServer">Washington DNR geology service</a>. Click a unit for its description.</p>
-  <div id="status" role="status" aria-live="polite">Downloading geologic units from Washington DNR…</div>
+  <p class="sub">Surficial geology across the 1-m lidar extent (the Rock Creek basin plus 1 mile), from the Washington Geological Survey's statewide 1:24,000 surface geology, which compiles the published quadrangle maps (Washington DNR public download). Click a unit for its description.</p>
+  <div id="status" role="status" aria-live="polite">Loading geologic units…</div>
 </div></header>
 <main>
 <section class="band"><div class="wrap">
@@ -67,13 +67,13 @@ td details{max-width:60ch}td summary{cursor:pointer}td details p{font-size:13px;
     <label><input type="checkbox" id="labs" checked> Unit labels</label>
   </div>
   <div id="map"></div>
-  <p class="note">Unit colours are the Washington Geological Survey's own. The map is a 1:100,000 compilation: unit boundaries are generalised to about 50 m or more on the ground, so use it for the setting, not parcel-scale contacts; the site test pits found recessional outwash under 2 to 7 ft of silty sand. The state's more detailed 1:24,000 mapping is not offered through a public service, so it is not shown.</p>
+  <p class="note">Unit colours are the Washington Geological Survey's own, which colour by rock type (all glacial drift alike, for example), so read the labels. Each quadrangle keeps its own mapper's units, so the same letter code can mean different things on either side of a quadrangle edge: most of the basin is the Cumberland quadrangle of Vine (1969), a coal-resources map that separates Vashon terrace gravel and stratified drift (Qt, outwash-type deposits) from undivided glacial drift (Qg) but does not map till on its own. Faults are dashed where inferred or concealed. The site test pits found recessional outwash under 2 to 7 ft of silty sand.</p>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>Map units</h2>
   <p class="note">Areas are measured on the clipped polygons. "Basin" is the Rock Creek topographic basin above the USGS gauge shown on the map; "Lidar extent" is the basin plus 1 mile.</p>
   <div class="scroll"><table id="units"></table></div>
-  <p class="note" style="margin-top:14px">Source: Washington Geological Survey, 2026, Surface geology, 1:100,000—GIS data, February 2026: Washington Geological Survey Digital Data Series DS-18, version 4.0, previously released November 2016. Served by the Washington State Department of Natural Resources, <a href="https://gis.dnr.wa.gov/site1/rest/services/Public_Geology/100K_Surface_Geology_WA_GeMS/FeatureServer">Public_Geology/100K_Surface_Geology_WA_GeMS</a>. Lidar: USGS 3DEP 1-m bare earth (King County 2021).</p>
+  <p class="note" style="margin-top:14px">Source: Washington Geological Survey, Surface geology, 1:24,000—GIS data (<a href="https://fortress.wa.gov/dnr/geologydata/publications/data_download/ger_portal_surface_geology_24k.zip">ger_portal_surface_geology_24k.zip</a>), clipped by <code>scripts/build_geology.py</code>. Original maps:</p><ul class="note" id="srcs"></ul><p class="note">Lidar: USGS 3DEP 1-m bare earth (King County 2021).</p>
 </div></section>
 </main>
 <script>
@@ -81,7 +81,6 @@ td details{max-width:60ch}td summary{cursor:pointer}td details p{font-size:13px;
 const PARCEL=[[-121.9695,47.35986],[-121.97089,47.35986],[-121.97123,47.35971],[-121.97383,47.35972],[-121.97384,47.35801],[-121.97379,47.35798],[-121.97178,47.35798],[-121.96888,47.35775],[-121.9681,47.35985],[-121.9695,47.35986]];
 const BASIN=[[-122.01101, 47.3598], [-122.00219, 47.35645], [-121.99546, 47.35734], [-121.99183, 47.35735], [-121.9834, 47.35312], [-121.97471, 47.3511], [-121.97108, 47.34943], [-121.96615, 47.34652], [-121.97946, 47.33749], [-121.9775, 47.33104], [-121.9832, 47.32944], [-121.97668, 47.31752], [-121.96086, 47.3118], [-121.94703, 47.32357], [-121.93279, 47.32704], [-121.90821, 47.33759], [-121.90566, 47.35102], [-121.89961, 47.3649], [-121.9271, 47.37423], [-121.95134, 47.37843], [-121.9582, 47.37471], [-121.96232, 47.36835], [-121.96724, 47.36754], [-121.97851, 47.36673], [-121.98734, 47.37105], [-121.99057, 47.37069], [-122.00378, 47.36652], [-122.00934, 47.36324], [-122.01101, 47.3598]];
 const ROCK=[[-122.01653,47.38202],[-122.01655,47.38191],[-122.01689,47.38173],[-122.01678,47.38128],[-122.01659,47.381],[-122.01657,47.38078],[-122.01689,47.3805],[-122.01688,47.38016],[-122.01828,47.37956],[-122.01862,47.37959],[-122.01885,47.37987],[-122.0192,47.37996],[-122.01948,47.37984],[-122.01962,47.37959],[-122.01972,47.37937],[-122.01972,47.37884],[-122.01986,47.37837],[-122.01946,47.3779],[-122.01959,47.37766],[-122.01932,47.3773],[-122.01921,47.37688],[-122.01933,47.37639],[-122.0188,47.37584],[-122.01793,47.37527],[-122.01747,47.3752],[-122.01705,47.37526],[-122.01593,47.37486],[-122.01593,47.37458],[-122.01574,47.37422],[-122.01509,47.37384],[-122.01386,47.37293],[-122.01291,47.37174],[-122.01265,47.3711],[-122.01271,47.37095],[-122.01327,47.37049],[-122.01351,47.37012],[-122.01349,47.36995],[-122.01372,47.3696],[-122.01411,47.36936],[-122.01426,47.3691],[-122.0145,47.3689],[-122.01451,47.36841],[-122.01437,47.36734],[-122.01444,47.36721],[-122.01447,47.36663],[-122.01411,47.36619],[-122.01405,47.36599],[-122.01408,47.36553],[-122.01321,47.36424],[-122.01307,47.36411],[-122.01162,47.36367],[-122.01154,47.36312],[-122.01109,47.36271],[-122.01079,47.36261],[-122.01056,47.36231],[-122.01016,47.36202],[-122.00982,47.36188],[-122.00895,47.36172],[-122.0077,47.36091],[-122.00742,47.36089],[-122.00679,47.36113],[-122.00589,47.36173],[-122.0054,47.36196],[-122.00543,47.36222],[-122.00527,47.36245],[-122.00455,47.36277],[-122.00186,47.36268],[-122.00011,47.36249],[-121.99931,47.36215],[-121.9981,47.36196],[-121.9971,47.36121],[-121.99651,47.36099],[-121.99608,47.36094],[-121.99571,47.36103],[-121.99435,47.36179],[-121.99343,47.36189],[-121.99261,47.36188],[-121.99203,47.36198],[-121.99178,47.36195],[-121.99104,47.36167],[-121.99044,47.36124],[-121.99002,47.35888],[-121.98955,47.35827],[-121.98852,47.35734],[-121.98793,47.35702],[-121.98722,47.35681],[-121.98668,47.35621],[-121.9862,47.35602],[-121.98568,47.35594],[-121.98478,47.35541],[-121.98431,47.35534],[-121.98383,47.35545],[-121.98344,47.35534],[-121.98211,47.35552],[-121.98063,47.3555],[-121.98041,47.35541],[-121.98009,47.35498],[-121.9797,47.35486],[-121.97935,47.35453],[-121.97849,47.35426],[-121.97747,47.35444],[-121.9761,47.35485],[-121.97563,47.35507],[-121.97321,47.35569],[-121.97048,47.35609],[-121.96715,47.35612],[-121.96558,47.35569],[-121.96279,47.35464],[-121.96142,47.35397],[-121.96108,47.35372],[-121.96098,47.3535],[-121.96039,47.3532],[-121.95989,47.35244],[-121.96005,47.35224],[-121.95926,47.35167],[-121.95818,47.35068],[-121.95729,47.35008],[-121.95714,47.34973],[-121.9569,47.34945],[-121.95681,47.34915],[-121.95683,47.34886],[-121.9564,47.34835],[-121.95627,47.34806],[-121.95559,47.34759],[-121.95458,47.34709],[-121.95408,47.34657],[-121.95357,47.34622],[-121.95193,47.34568],[-121.9517,47.34542],[-121.95131,47.34532],[-121.95098,47.34511],[-121.95087,47.34472],[-121.95051,47.34417],[-121.95054,47.34376],[-121.95078,47.34343],[-121.95081,47.34311],[-121.95063,47.34288],[-121.95066,47.34226],[-121.95051,47.34178],[-121.95037,47.34161],[-121.95035,47.3412],[-121.94956,47.34063],[-121.94946,47.34049],[-121.94939,47.33999],[-121.94929,47.33987],[-121.94824,47.33911],[-121.94811,47.33883],[-121.94773,47.33867],[-121.94749,47.33825],[-121.9466,47.33788],[-121.94607,47.33732],[-121.94593,47.33701],[-121.94588,47.33663],[-121.94609,47.33623],[-121.94612,47.33556],[-121.94607,47.33541],[-121.94585,47.33522],[-121.94574,47.33481],[-121.94578,47.33389],[-121.94518,47.33309],[-121.94507,47.33262],[-121.94508,47.33224],[-121.94548,47.33166],[-121.94553,47.33128],[-121.94544,47.33102],[-121.94493,47.33082],[-121.94494,47.33057],[-121.94533,47.3303],[-121.94588,47.33021],[-121.94638,47.32998],[-121.94651,47.32968],[-121.94635,47.32924],[-121.9464,47.32894],[-121.94659,47.32847],[-121.94711,47.32811],[-121.94737,47.32777],[-121.94746,47.32682],[-121.94761,47.32671],[-121.94804,47.32661],[-121.94889,47.32616],[-121.94898,47.32516],[-121.94895,47.32443],[-121.94933,47.3239],[-121.95004,47.32338],[-121.95048,47.32289],[-121.95176,47.32248],[-121.95244,47.32242],[-121.9529,47.32225],[-121.95417,47.32148],[-121.95482,47.32086],[-121.95524,47.32074],[-121.95572,47.32074],[-121.95618,47.32084],[-121.95671,47.32109],[-121.95728,47.32116],[-121.95834,47.32155],[-121.96004,47.32157],[-121.96196,47.32182],[-121.96349,47.32256],[-121.96441,47.32283],[-121.966,47.3236],[-121.96746,47.32402],[-121.96785,47.32424],[-121.97185,47.32502],[-121.97421,47.32528],[-121.9756,47.32535],[-121.97584,47.32543]];
-const SVC='https://gis.dnr.wa.gov/site1/rest/services/Public_Geology/100K_Surface_Geology_WA_GeMS/FeatureServer/';
 const $=id=>document.getElementById(id);
 const ll=c=>c.map(p=>[p[1],p[0]]);
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -115,54 +114,37 @@ const basinReady=Promise.all(['data/basin_edited.json','terrain/basin_burned.jso
   ctl.addOverlay(bl,'Rock Creek basin');
 });
 
-async function query(layer,fields){
-  const b=turf.bbox(EXT),out=[];let off=0;
-  for(;;){
-    const u=`${SVC}${layer}/query?where=1%3D1&geometry=${b.join(',')}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=${fields}&outSR=4326&f=geojson&resultOffset=${off}&resultRecordCount=1000`;
-    const r=await fetch(u);if(!r.ok)throw new Error(`Washington DNR returned ${r.status}.`);
-    const j=await r.json();if(j.error)throw new Error(j.error.message||'Washington DNR returned an error.');
-    out.push(...(j.features||[]));if(!j.properties?.exceededTransferLimit&&!j.exceededTransferLimit)break;off+=1000;
-  }
-  return out;
-}
 const clip=(f,poly)=>{try{return turf.intersect(f,poly)}catch(e){return null}};
 const area=f=>f?turf.area(f):0;
-const rgba=c=>c?`rgba(${c[0]},${c[1]},${c[2]},1)`:'#cccccc';
+const rgba=c=>c?`rgb(${c[0]},${c[1]},${c[2]})`:'#cccccc';
 let geoL=null,labL=L.layerGroup();
 async function run(){
-  let [units,lyr,faults]=await Promise.all([query(11,'MAP_UNIT_100K,MAP_UNIT_100K_SYMBOL,MAP_UNIT_100K_QUAD_NAME,MAP_UNIT_100K_ID_CONFIDENCE'),
-    fetch(SVC+'11?f=json').then(r=>r.json()).catch(()=>null),query(7,'*').catch(()=>[])]);
-  await basinReady;
-  const col={};(lyr?.drawingInfo?.renderer?.uniqueValueInfos||[]).forEach(v=>col[v.value]=v.symbol?.color);
-  const codes=[...new Set(units.map(f=>f.properties.MAP_UNIT_100K))];
-  const dmu=await fetch(SVC+`13/query?where=${encodeURIComponent("DMU_100K_MAP_UNIT IN ('"+codes.map(c=>c.replace(/'/g,"''")).join("','")+"')")}&outFields=DMU_100K_MAP_UNIT,DMU_100K_FULL_NAME,DMU_100K_AGE,DMU_100K_DESCRIPTION,DMU_100K_QUAD_NAME&returnGeometry=false&f=json`).then(r=>r.json()).catch(()=>({features:[]}));
-  const D={};(dmu.features||[]).forEach(({attributes:a})=>{(D[a.DMU_100K_MAP_UNIT]=D[a.DMU_100K_MAP_UNIT]||[]).push(a)});
-  const info=(code,quad)=>{const L_=D[code]||[];const q=L_.find(a=>a.DMU_100K_QUAD_NAME===quad&&quad!=='Compiled'&&a.DMU_100K_FULL_NAME)||L_.find(a=>a.DMU_100K_FULL_NAME&&a.DMU_100K_QUAD_NAME!=='Compiled')||L_[0]||{};
-    const c=L_.find(a=>a.DMU_100K_QUAD_NAME==='Compiled')||{};return {name:q.DMU_100K_FULL_NAME||c.DMU_100K_FULL_NAME||'',age:q.DMU_100K_AGE||c.DMU_100K_AGE||'',desc:q.DMU_100K_DESCRIPTION||c.DMU_100K_DESCRIPTION||'',quad:q.DMU_100K_QUAD_NAME||''}};
+  const r=await fetch('geology/geology_24k.json');if(!r.ok)throw new Error(`Could not load the geology file (${r.status}).`);
+  const G=await r.json();await basinReady;
   const U={},feats=[];
-  units.forEach(f=>{const p=f.properties,g=clip(f,EXT);if(!g)return;g.properties=p;feats.push(g);
-    const u=U[p.MAP_UNIT_100K]=U[p.MAP_UNIT_100K]||{code:p.MAP_UNIT_100K,sym:p.MAP_UNIT_100K_SYMBOL,quad:p.MAP_UNIT_100K_QUAD_NAME,ext:0,basin:0,color:col[p.MAP_UNIT_100K_SYMBOL]};
+  G.units.features.forEach(f=>{const p=f.properties,g=clip(f,EXT);if(!g)return;const key=p.quad+'|'+p.unit;g.properties={...p,key};feats.push(g);
+    const d=G.dmu[p.quad+'|'+p.qunit]||{};
+    const u=U[key]=U[key]||{key,code:p.label||p.unit,quad:p.quad,pub:p.pub,sym:p.sym,name:d.name||'',age:d.age||'',desc:d.desc||'',ext:0,basin:0,color:G.colors[p.sym]};
     u.ext+=area(g);u.basin+=area(clip(g,basinPoly))});
-  Object.values(U).forEach(u=>Object.assign(u,info(u.code,u.quad)));
   const op=()=>$('op').value/100;
-  geoL=L.geoJSON({type:'FeatureCollection',features:feats},{pane:'geo',style:f=>({color:'#333',weight:.6,opacity:.6,fillColor:rgba(U[f.properties.MAP_UNIT_100K]?.color),fillOpacity:op()}),
-    onEachFeature:(f,l)=>{const u=U[f.properties.MAP_UNIT_100K];l.bindPopup(`<b>${esc(u.code)}</b> ${esc(u.sym)}<br>${esc(u.name)}${u.age?` (${esc(u.age)})`:''}<br><small>${esc((u.desc||'').slice(0,400))}${(u.desc||'').length>400?'…':''}</small>`)}}).addTo(map);
-  ctl.addOverlay(geoL,'Geologic units (WGS 1:100,000)');
-  feats.forEach(f=>{if(area(f)<2e5)return;let c;try{c=turf.pointOnFeature(f).geometry.coordinates}catch(e){return}
-    L.marker([c[1],c[0]],{interactive:false,keyboard:false,icon:L.divIcon({className:'ulab',html:esc(f.properties.MAP_UNIT_100K),iconSize:null})}).addTo(labL)});
+  geoL=L.geoJSON({type:'FeatureCollection',features:feats},{pane:'geo',style:f=>({color:'#333',weight:.6,opacity:.6,fillColor:rgba(U[f.properties.key]?.color),fillOpacity:op()}),
+    onEachFeature:(f,l)=>{const u=U[f.properties.key];l.bindPopup(`<b>${esc(u.code)}</b> ${esc(u.name)}${u.age?` (${esc(u.age)})`:''}<br><i>${esc(u.quad)} quadrangle, ${esc(u.pub)}</i><br><small>${esc((u.desc||'').slice(0,500))}${(u.desc||'').length>500?'…':''}</small>`)}}).addTo(map);
+  ctl.addOverlay(geoL,'Geologic units (1:24,000)');
+  feats.forEach(f=>{if(area(f)<1e5||f.properties.unit==='wtr')return;let c;try{c=turf.pointOnFeature(f).geometry.coordinates}catch(e){return}
+    L.marker([c[1],c[0]],{interactive:false,keyboard:false,icon:L.divIcon({className:'ulab',html:esc(f.properties.label||f.properties.unit),iconSize:null})}).addTo(labL)});
   if($('labs').checked)labL.addTo(map);
-  const inside=[];faults.forEach(f=>{try{turf.flattenEach(f,g=>{const parts=turf.lineSplit(g,turf.polygonToLine(EXT)).features;(parts.length?parts:[g]).forEach(p=>{const c=p.geometry.coordinates,m=turf.along(p,turf.length(p)/2);if(c.length>1&&turf.booleanPointInPolygon(m,EXT))inside.push(p)})})}catch(e){}});
-  faults=inside;
-  if(faults.length){const fl=L.geoJSON({type:'FeatureCollection',features:faults},{pane:'geo',style:{color:'#b00020',weight:2.5}}).bindTooltip('Fault (WGS 1:100,000)',{sticky:true,className:'lbl'}).addTo(map);ctl.addOverlay(fl,'Faults')}
+  const faults=[];G.faults.features.forEach(f=>{try{turf.flattenEach(f,g=>{const parts=turf.lineSplit(g,turf.polygonToLine(EXT)).features;(parts.length?parts:[g]).forEach(p=>{const c=p.geometry.coordinates,m=turf.along(p,turf.length(p)/2);if(c.length>1&&turf.booleanPointInPolygon(m,EXT)){p.properties=f.properties;faults.push(p)}})})}catch(e){}});
+  if(faults.length){const fl=L.geoJSON({type:'FeatureCollection',features:faults},{pane:'geo',style:f=>({color:'#b00020',weight:2.5,dashArray:/concealed/.test(f.properties.desc)?'2 5':/inferred|questionable/.test(f.properties.desc)?'8 5':null}),
+    onEachFeature:(f,l)=>l.bindTooltip(esc(f.properties.desc)+` (${esc(f.properties.pub)})`,{sticky:true,className:'lbl'})}).addTo(map);ctl.addOverlay(fl,'Faults')}
   const rows=Object.values(U).sort((a,b)=>b.basin-a.basin||b.ext-a.ext),tE=rows.reduce((s,u)=>s+u.ext,0),tB=rows.reduce((s,u)=>s+u.basin,0);
-  const grp=re=>rows.filter(u=>re.test(u.code)).reduce((s,u)=>s+u.basin,0)/tB;
-  $('figs').innerHTML=`<div><b>${(100*grp(/^Qgo/)).toFixed(0)}%</b><span>Recessional outwash (Qgo) in the basin</span></div><div><b>${(100*grp(/^Qgt/)).toFixed(0)}%</b><span>Glacial till (Qgt) in the basin</span></div>`+
-    `<div><b>${(100*grp(/^Qg(d|pc)/)).toFixed(0)}%</b><span>Other glacial drift and older glacial deposits (Qgd, Qgpc)</span></div><div><b>${(100*grp(/^E/)).toFixed(0)}%</b><span>Bedrock (Eocene Puget Group and intrusive rocks)</span></div>`+
+  const C={};rows.forEach(u=>{const k=`${u.code}: ${u.name||u.sym}`;C[k]=(C[k]||0)+u.basin});
+  $('figs').innerHTML=Object.entries(C).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`<div><b>${(100*v/tB).toFixed(0)}%</b><span>${esc(k)} in the basin</span></div>`).join('')+
     `<div><b>${(tB/AC/640).toFixed(1)} sq mi</b><span>Basin area mapped (${basinSrc} outline)</span></div>`;
-  $('units').innerHTML='<thead><tr><th>Unit</th><th>Description</th><th>Age</th><th>Basin (acres)</th><th>Basin (%)</th><th>Lidar extent (acres)</th><th>Lidar extent (%)</th></tr></thead><tbody>'+
-    rows.map(u=>`<tr><td><span class="sw" style="background:${rgba(u.color)}"></span><b>${esc(u.code)}</b></td><td><details><summary>${esc(u.sym)}${u.name?' — '+esc(u.name):''}</summary><p>${esc(u.desc||'No description in the service.')}${u.quad?` <i>(${esc(u.quad)} 1:100,000 quadrangle)</i>`:''}</p></details></td><td>${esc(u.age)}</td><td>${Math.round(u.basin/AC).toLocaleString()}</td><td>${(100*u.basin/tB).toFixed(1)}</td><td>${Math.round(u.ext/AC).toLocaleString()}</td><td>${(100*u.ext/tE).toFixed(1)}</td></tr>`).join('')+
-    `<tr><td><b>Total</b></td><td></td><td></td><td><b>${Math.round(tB/AC).toLocaleString()}</b></td><td>100</td><td><b>${Math.round(tE/AC).toLocaleString()}</b></td><td>100</td></tr></tbody>`;
-  status(`Loaded ${units.length} geologic unit polygons${faults.length?` and ${faults.length} fault segment${faults.length===1?'':'s'}`:''} from Washington DNR.`);
+  $('units').innerHTML='<thead><tr><th>Unit</th><th>Description</th><th>Age</th><th>Map</th><th>Basin (acres)</th><th>Basin (%)</th><th>Lidar extent (acres)</th><th>Lidar extent (%)</th></tr></thead><tbody>'+
+    rows.map(u=>`<tr><td><span class="sw" style="background:${rgba(u.color)}"></span><b>${esc(u.code)}</b></td><td><details><summary>${esc(u.name||u.sym)}</summary><p>${esc(u.desc||'No description in the WGS data.')}</p></details></td><td>${esc(u.age)}</td><td>${esc(u.quad)} (${esc(u.pub)})</td><td>${Math.round(u.basin/AC).toLocaleString()}</td><td>${(100*u.basin/tB).toFixed(1)}</td><td>${Math.round(u.ext/AC).toLocaleString()}</td><td>${(100*u.ext/tE).toFixed(1)}</td></tr>`).join('')+
+    `<tr><td><b>Total</b></td><td></td><td></td><td></td><td><b>${Math.round(tB/AC).toLocaleString()}</b></td><td>100</td><td><b>${Math.round(tE/AC).toLocaleString()}</b></td><td>100</td></tr></tbody>`;
+  const seen=new Set();$('srcs').innerHTML=G.sources.filter(s=>!seen.has(s.pub)&&seen.add(s.pub)).map(s=>`<li>${esc(s.citation)} <a href="${esc(s.link)}">${esc(s.link)}</a></li>`).join('');
+  status(`Loaded ${feats.length} geologic unit polygons and ${faults.length} fault segments from the Washington Geological Survey 1:24,000 map.`);
 }
 $('op').addEventListener('input',()=>geoL&&geoL.setStyle({fillOpacity:$('op').value/100}));
 $('labs').addEventListener('change',()=>$('labs').checked?labL.addTo(map):labL.remove());
