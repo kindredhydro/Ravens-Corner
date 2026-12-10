@@ -53,6 +53,7 @@ h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
 .elev{background:rgba(255,255,255,.92);color:#14201d;padding:4px 8px;border-radius:4px;font:600 13px Inter,sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .bnote{background:rgba(255,255,255,.94);box-shadow:0 1px 4px rgba(0,0,0,.35);border-radius:6px;padding:8px 30px 8px 10px;max-width:330px;font:13px/1.4 Inter,sans-serif;color:#14201d;position:relative}.bnote b{display:block;margin-bottom:2px}.bnote button{position:absolute;top:4px;right:4px;width:22px;height:22px;min-height:0;padding:0;border:0;background:transparent;font-size:16px;line-height:1;cursor:pointer;color:#14201d}.bnote.min{padding:4px 8px;max-width:none}.bnote.min p,.bnote.min button{display:none}.bnote.min b{margin:0;cursor:pointer}
 .extlab{display:flex;flex-direction:column;align-items:center;pointer-events:none}.extlab span{background:rgba(255,255,255,.9);box-shadow:0 1px 3px rgba(0,0,0,.3);font:600 12px Inter,sans-serif;color:#14201d;padding:2px 6px;white-space:nowrap}
+.lakelab span{position:absolute;transform:translate(-50%,-50%);text-align:center;white-space:nowrap;font:600 11px/1.2 Inter,sans-serif;color:#0d47a1;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;pointer-events:none}
 </style>
 </head>
 <body>
@@ -174,9 +175,40 @@ fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{
       if(i<0||j<0||i>=im.width||j>=im.height)return null;const k=(j*im.width+i)*4;return px[k+3]?(px[k]*256+px[k+1])/10:null};
     const show=e=>{const z=read(e.latlng);ro.getContainer().textContent=z==null?'Lidar ground: outside the lidar area':`Lidar ground: ${z.toFixed(1)} ft (NAVD 88)`};
     map.on('mousemove',show);map.on('click',show);
+    lakes(px,im.width,im.height,nw,se,crs);
   };im.src='terrain/dem.png';
   document.getElementById('lidarnote').textContent=`Lidar: ${m.source}, covering the basin plus ${m.bufferMiles} mile around it. Ground elevations run from ${Math.round(m.elevMin)} to ${Math.round(m.elevMax)} ft.`;
 }).catch(()=>{});
+
+// ---- mapped lakes (King County hydrography, lake or pond) inside the lidar extent, with water-surface elevation from the lidar DEM
+function lakes(px,W,H,nw,se,crs){
+  const ring=BASIN.map(p=>[p[0],p[1]]);if(ring[0][0]!==ring.at(-1)[0]||ring[0][1]!==ring.at(-1)[1])ring.push(ring[0]);
+  const ext=turf.buffer(turf.polygon([ring]),1,{units:'miles',steps:16}),bb=turf.bbox(ext);
+  const url='https://gismaps.kingcounty.gov/arcgis/rest/services/Hydro/KingCo_Hydrographic/MapServer/2/query?where='+encodeURIComponent("FEAT_TYPE='Lake or pond'")+
+    `&geometry=${bb.join(',')}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME,FEAT_TYPE&outSR=4326&f=geojson`;
+  fetch(url).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.features)return;
+    const lay=L.layerGroup(),rows=[];
+    j.features.forEach(f=>{let g;try{g=turf.intersect(f,ext)}catch(e){g=null}if(!g)return;
+      if(!turf.booleanPointInPolygon(turf.pointOnFeature(f),ext))return;   // lake must lie inside the extent
+      // DEM pixels inside the lake: median is the lidar water surface (hydro-flattened)
+      const b=turf.bbox(f),p0=crs.project(L.latLng(b[3],b[0])),p1=crs.project(L.latLng(b[1],b[2]));
+      const i0=Math.max(0,Math.floor((p0.x-nw.x)/(se.x-nw.x)*W)),i1=Math.min(W-1,Math.ceil((p1.x-nw.x)/(se.x-nw.x)*W));
+      const j0=Math.max(0,Math.floor((p0.y-nw.y)/(se.y-nw.y)*H)),j1=Math.min(H-1,Math.ceil((p1.y-nw.y)/(se.y-nw.y)*H));
+      const v=[];for(let jj=j0;jj<=j1;jj++)for(let ii=i0;ii<=i1;ii++){const k=(jj*W+ii)*4;if(!px[k+3])continue;
+        const ll=crs.unproject(L.point(nw.x+(ii+.5)/W*(se.x-nw.x),nw.y+(jj+.5)/H*(se.y-nw.y)));if(turf.booleanPointInPolygon([ll.lng,ll.lat],f))v.push((px[k]*256+px[k+1])/10)}
+      if(!v.length){const c=turf.pointOnFeature(f).geometry.coordinates,pp=crs.project(L.latLng(c[1],c[0]));const ii=Math.floor((pp.x-nw.x)/(se.x-nw.x)*W),jj=Math.floor((pp.y-nw.y)/(se.y-nw.y)*H),k=(jj*W+ii)*4;if(ii>=0&&jj>=0&&ii<W&&jj<H&&px[k+3])v.push((px[k]*256+px[k+1])/10)}
+      if(!v.length)return;v.sort((x,y)=>x-y);const z=v[v.length>>1],nm=(f.properties.NAME||'').trim(),ac=turf.area(f)/4046.8564224;
+      const kind='Lake or pond';
+      const lp=L.geoJSON(f,{style:{color:'#1565c0',weight:1.5,fillColor:'#64b5f6',fillOpacity:.35}})
+        .bindPopup(`<b>${esc(nm||kind)}</b><br>Water surface about ${Math.round(z)} ft (NAVD 88)<br>${ac<10?ac.toFixed(1):Math.round(ac).toLocaleString()} acres<br><small>Outline: King County hydrography (lakes and ponds, 2015 aerial mapping). Elevation: median of ${v.length} lidar cells inside the outline (20 ft grid, USGS 3DEP 1 m lidar, King County 2021).</small>`);
+      lp.bindTooltip(`${nm?esc(nm)+': ':''}${Math.round(z)} ft`,{sticky:true,className:'lbl'});
+      const c=turf.pointOnFeature(f).geometry.coordinates;
+      if(ac<1){lay.addLayer(lp);rows.push(nm);return}   // ponds under 1 acre: elevation on hover and click only
+      const lab=L.marker([c[1],c[0]],{interactive:false,keyboard:false,icon:L.divIcon({className:'lakelab',html:`<span>${nm?esc(nm)+'<br>':''}${Math.round(z)} ft</span>`,iconSize:[0,0]})});
+      lay.addLayer(lp);lay.addLayer(lab);rows.push(nm)});
+    if(!rows.length)return;lay.addTo(map);ctl.addOverlay(lay,'Lakes with lidar water-surface elevation (ft)');
+  }).catch(()=>{});
+}
 L.control.scale({imperial:true,metric:false}).addTo(map);
 const items=[];
 const creek=L.polyline(ll(ROCK),{color:'#1f6fd1',weight:5,opacity:.9}).addTo(map)
@@ -205,6 +237,14 @@ const tdx=L.circleMarker([47.35608,-121.97047],{radius:7,color:'#fff',weight:2,f
   .bindPopup('<b>Rock Creek stream transducer</b><br>Transducer elevation about 618 ft; creek bed near the site about 621 ft. Creek dry here on Sept 2, 2026.<br><small>Located from slide 17.</small>')
   .bindTooltip('Stream transducer',{permanent:true,direction:'bottom',offset:[0,8],className:'lbl'});
 items.push({layer:tdx,name:'Rock Creek stream transducer',kind:'Elevation about 618 ft',sw:'',color:'#e6a100'});
+// Rock Creek elevations: USGS gauge datum (surveyed) and the lidar channel where 262nd Ave SE crosses
+[{ll:[47.362505,-122.010709],name:'Rock Creek at the USGS gauge',z:'559 ft',dir:'bottom',
+  html:'Gauge datum 559.24 ft NAVD 88 (USGS, surveyed by levels). The lidar channel here is about 559 ft.'},
+ {ll:[47.361916,-121.992402],name:'Rock Creek at 262nd Ave SE',z:'584 ft',dir:'top',
+  html:'Lidar channel about 584 ft NAVD 88: lowest lidar ground within 60 ft of where Rock Creek crosses 262nd Ave SE (20 ft grid, 1 m lidar, King County 2021).'}]
+ .forEach(c=>{const mk=L.circleMarker(c.ll,{radius:5,color:'#fff',weight:2,fillColor:'#1f6fd1',fillOpacity:1}).addTo(map)
+   .bindPopup(`<b>${c.name}</b><br>${c.html}`).bindTooltip(`Creek ${c.z}`,{permanent:true,direction:c.dir,offset:[0,c.dir==='top'?-6:6],className:'lbl'});
+   items.push({layer:mk,name:c.name,kind:`Elevation about ${c.z} (NAVD 88)`,sw:'',color:'#1f6fd1'})});
 map.fitBounds(L.featureGroup(items.map(i=>i.layer)).getBounds(),{padding:[30,30]});
 // ---- editing the lidar (burned) basin outline
 function sqmi(lls){const P=lls.map(p=>[p.lng,p.lat]);P.push(P[0]);return turf.area(turf.polygon([P]))/2589988.11}
