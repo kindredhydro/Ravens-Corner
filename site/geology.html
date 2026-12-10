@@ -50,6 +50,7 @@ td details{max-width:60ch}td summary{cursor:pointer}td details p{font-size:13px;
 .ulab span{position:absolute;transform:translate(-50%,-50%);}.ulab{font:700 12px Inter,sans-serif;color:#14201d;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;white-space:nowrap;pointer-events:none}
 .elev{background:rgba(255,255,255,.92);color:#14201d;padding:4px 8px;border-radius:4px;font:600 13px Inter,sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .extlab{display:flex;flex-direction:column;align-items:center;pointer-events:none}.extlab span{background:rgba(255,255,255,.9);box-shadow:0 1px 3px rgba(0,0,0,.3);font:600 12px Inter,sans-serif;color:#14201d;padding:2px 6px;white-space:nowrap}
+#units tr.sub td{background:var(--panel)}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Turf.js/6.5.0/turf.min.js"></script>
@@ -74,7 +75,7 @@ td details{max-width:60ch}td summary{cursor:pointer}td details p{font-size:13px;
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>Map units</h2>
-  <p class="note">Areas are measured on the clipped polygons. "Basin" is the hand-edited Rock Creek basin above the USGS gauge, as on the Map page; "Transducer basin" is the basin above the stream transducer, clipped to it; "Lidar extent" is the basin plus 1 mile.</p>
+  <p class="note">Areas are measured on the clipped polygons. "Basin" is the hand-edited Rock Creek basin above the USGS gauge, as on the Map page; "Transducer basin" is the basin above the stream transducer, clipped to it; "Lidar extent" is the basin plus 1 mile. High recharge units are af, Qyal, Qal, Qp, Ql, Qvr(2), Qvr(1), Qt and Qpo; all others, including water, are low recharge.</p>
   <div class="scroll"><table id="units"></table></div>
   <p class="note" style="margin-top:14px">Source: Washington Geological Survey, Surface geology, 1:24,000—GIS data (<a href="https://fortress.wa.gov/dnr/geologydata/publications/data_download/ger_portal_surface_geology_24k.zip">ger_portal_surface_geology_24k.zip</a>), clipped by <code>scripts/build_geology.py</code>. Original maps:</p><ul class="note" id="srcs"></ul><p class="note">Lidar: USGS 3DEP 1-m bare earth (King County 2021).</p>
 </div></section>
@@ -195,6 +196,8 @@ const PAL={Qt:'#f2b632',Qpo:'#ffd97a','Qvr(1)':'#f08a4b','Qvr(2)':'#d9663a',Qpf:
   Qp:'#8d6e63',Ql:'#00897b',Qlm:'#80deea',af:'#9e9e9e',Tp:'#ef5350',Tpc:'#b71c1c',Ti:'#ff8a80',Tu:'#7f0000',wtr:'#64b5f6'};
 // youngest to oldest; water last
 const AGE=['af','Qyal','Qal','Qp','Ql','Qlm','Qvr(2)','Qvr(1)','Qt','Qpo','Qg','Qgt','Qpf','Ti','Tu','Tpc','Tp','wtr'];
+// recharge class (Scott, Dec 2026): these units are high recharge, all others low
+const HIGH=new Set(['af','Qyal','Qal','Qp','Ql','Qvr(2)','Qvr(1)','Qt','Qpo']);const rc=u=>HIGH.has(u)?'High':'Low';
 const QA={'Cumberland':'C','Black Diamond':'BD','Hobart':'H','Maple Valley':'MV'};const qa=q=>QA[q]||q;
 const hashCol=k=>{let h=0;for(const c of k)h=(h*31+c.charCodeAt(0))%360;return `hsl(${h},55%,62%)`};
 const fillOf=u=>$('pal').value==='wgs'?rgba(u.color):(PAL[u.unit]||hashCol(u.unit));
@@ -244,9 +247,12 @@ async function run(){
   const names=m=>[...new Set(m.parts.map(u=>u.name||u.sym))].join(' / ');
   const ages=m=>[...new Set(m.parts.map(u=>u.age).filter(Boolean))].join(' / ');
   const maps=m=>[...new Set(m.parts.slice().sort((a,b)=>b.ext-a.ext).map(u=>qa(u.quad)))].join(', ');
-  $('units').innerHTML='<thead><tr><th>Unit</th><th>Description</th><th>Age</th><th>Maps</th><th>Basin (acres)</th><th>Basin (%)</th><th>Transducer basin (acres)</th><th>Transducer basin (%)</th><th>Lidar extent (acres)</th><th>Lidar extent (%)</th></tr></thead><tbody>'+
-    mrows.map(m=>`<tr><td><span class="sw" data-k="${esc(m.key)}" style="background:${fillOf(m.parts[0])}"></span><b>${esc(m.code)}</b></td><td><details><summary>${esc(names(m))}</summary>${descs(m)}</details></td><td>${esc(ages(m))}</td><td>${esc(maps(m))}</td><td>${Math.round(m.basin/AC).toLocaleString()}</td><td>${(100*m.basin/tB).toFixed(1)}</td><td>${Math.round(m.tdx/AC).toLocaleString()}</td><td>${(100*m.tdx/tT).toFixed(1)}</td><td>${Math.round(m.ext/AC).toLocaleString()}</td><td>${(100*m.ext/tE).toFixed(1)}</td></tr>`).join('')+
-    `<tr><td><b>Total</b></td><td></td><td></td><td></td><td><b>${Math.round(tB/AC).toLocaleString()}</b></td><td>100</td><td><b>${Math.round(tT/AC).toLocaleString()}</b></td><td>100</td><td><b>${Math.round(tE/AC).toLocaleString()}</b></td><td>100</td></tr></tbody>`;
+  {const hb=mrows.filter(m=>rc(m.unit)==='High').reduce((x,m)=>x+m.basin,0);
+   $('figs').insertAdjacentHTML('afterbegin',`<div><b>${Math.round(hb/AC).toLocaleString()} acres</b><span>High recharge units in the Rock Creek basin (${(100*hb/tB).toFixed(0)}%); low recharge ${Math.round((tB-hb)/AC).toLocaleString()} acres</span></div>`)}
+  $('units').innerHTML='<thead><tr><th>Unit</th><th>Description</th><th>Age</th><th>Maps</th><th>Recharge</th><th>Basin (acres)</th><th>Basin (%)</th><th>Transducer basin (acres)</th><th>Transducer basin (%)</th><th>Lidar extent (acres)</th><th>Lidar extent (%)</th></tr></thead><tbody>'+
+    mrows.map(m=>`<tr><td><span class="sw" data-k="${esc(m.key)}" style="background:${fillOf(m.parts[0])}"></span><b>${esc(m.code)}</b></td><td><details><summary>${esc(names(m))}</summary>${descs(m)}</details></td><td>${esc(ages(m))}</td><td>${esc(maps(m))}</td><td>${rc(m.unit)}</td><td>${Math.round(m.basin/AC).toLocaleString()}</td><td>${(100*m.basin/tB).toFixed(1)}</td><td>${Math.round(m.tdx/AC).toLocaleString()}</td><td>${(100*m.tdx/tT).toFixed(1)}</td><td>${Math.round(m.ext/AC).toLocaleString()}</td><td>${(100*m.ext/tE).toFixed(1)}</td></tr>`).join('')+
+    ['High','Low'].map(k=>{const r=mrows.filter(m=>rc(m.unit)===k),b=r.reduce((s,m)=>s+m.basin,0),t=r.reduce((s,m)=>s+m.tdx,0),e=r.reduce((s,m)=>s+m.ext,0);return `<tr class="sub"><td><b>${k} recharge</b></td><td colspan="4">${esc(r.map(m=>m.code).join(', '))}</td><td><b>${Math.round(b/AC).toLocaleString()}</b></td><td><b>${(100*b/tB).toFixed(1)}</b></td><td><b>${Math.round(t/AC).toLocaleString()}</b></td><td><b>${(100*t/tT).toFixed(1)}</b></td><td><b>${Math.round(e/AC).toLocaleString()}</b></td><td><b>${(100*e/tE).toFixed(1)}</b></td></tr>`}).join('')+
+    `<tr><td><b>Total</b></td><td></td><td></td><td></td><td></td><td><b>${Math.round(tB/AC).toLocaleString()}</b></td><td>100</td><td><b>${Math.round(tT/AC).toLocaleString()}</b></td><td>100</td><td><b>${Math.round(tE/AC).toLocaleString()}</b></td><td>100</td></tr></tbody>`;
   $('srcs').previousElementSibling.insertAdjacentHTML('beforeend',' Map abbreviations: C = Cumberland, H = Hobart, BD = Black Diamond, MV = Maple Valley.');
   const seen=new Set();$('srcs').innerHTML=G.sources.filter(s=>!seen.has(s.pub)&&seen.add(s.pub)).map(s=>`<li>${esc(s.citation)} <a href="${esc(s.link)}">${esc(s.link)}</a></li>`).join('');
   status(`Loaded ${feats.length} geologic unit polygons and ${faults.length} fault segments from the Washington Geological Survey 1:24,000 map.`);
