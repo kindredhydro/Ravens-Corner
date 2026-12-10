@@ -137,7 +137,7 @@ async function run(){
   const codes=[...new Set(units.map(f=>f.properties.MAP_UNIT_100K))];
   const dmu=await fetch(SVC+`13/query?where=${encodeURIComponent("DMU_100K_MAP_UNIT IN ('"+codes.map(c=>c.replace(/'/g,"''")).join("','")+"')")}&outFields=DMU_100K_MAP_UNIT,DMU_100K_FULL_NAME,DMU_100K_AGE,DMU_100K_DESCRIPTION,DMU_100K_QUAD_NAME&returnGeometry=false&f=json`).then(r=>r.json()).catch(()=>({features:[]}));
   const D={};(dmu.features||[]).forEach(({attributes:a})=>{(D[a.DMU_100K_MAP_UNIT]=D[a.DMU_100K_MAP_UNIT]||[]).push(a)});
-  const info=(code,quad)=>{const L_=D[code]||[];const q=L_.find(a=>a.DMU_100K_QUAD_NAME===quad&&a.DMU_100K_FULL_NAME)||L_.find(a=>a.DMU_100K_FULL_NAME&&a.DMU_100K_QUAD_NAME!=='Compiled')||L_[0]||{};
+  const info=(code,quad)=>{const L_=D[code]||[];const q=L_.find(a=>a.DMU_100K_QUAD_NAME===quad&&quad!=='Compiled'&&a.DMU_100K_FULL_NAME)||L_.find(a=>a.DMU_100K_FULL_NAME&&a.DMU_100K_QUAD_NAME!=='Compiled')||L_[0]||{};
     const c=L_.find(a=>a.DMU_100K_QUAD_NAME==='Compiled')||{};return {name:q.DMU_100K_FULL_NAME||c.DMU_100K_FULL_NAME||'',age:q.DMU_100K_AGE||c.DMU_100K_AGE||'',desc:q.DMU_100K_DESCRIPTION||c.DMU_100K_DESCRIPTION||'',quad:q.DMU_100K_QUAD_NAME||''}};
   const U={},feats=[];
   units.forEach(f=>{const p=f.properties,g=clip(f,EXT);if(!g)return;g.properties=p;feats.push(g);
