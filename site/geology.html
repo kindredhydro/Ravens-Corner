@@ -48,6 +48,8 @@ td details{max-width:60ch}td summary{cursor:pointer}td details p{font-size:13px;
 .leaflet-popup-content b{font-size:15px}
 .lbl{background:rgba(255,255,255,.88);border:0;box-shadow:0 1px 3px rgba(0,0,0,.3);font:600 12px Inter,sans-serif;color:#14201d;padding:2px 6px}.lbl::before{display:none}
 .ulab{font:700 12px Inter,sans-serif;color:#14201d;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;white-space:nowrap;pointer-events:none}
+.elev{background:rgba(255,255,255,.92);color:#14201d;padding:4px 8px;border-radius:4px;font:600 13px Inter,sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.extlab{display:flex;flex-direction:column;align-items:center;pointer-events:none}.extlab span{background:rgba(255,255,255,.9);box-shadow:0 1px 3px rgba(0,0,0,.3);font:600 12px Inter,sans-serif;color:#14201d;padding:2px 6px;white-space:nowrap}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Turf.js/6.5.0/turf.min.js"></script>
@@ -71,7 +73,7 @@ td details{max-width:60ch}td summary{cursor:pointer}td details p{font-size:13px;
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>Map units</h2>
-  <p class="note">Areas are measured on the clipped polygons. "Basin" is the Rock Creek topographic basin above the USGS gauge shown on the map; "Lidar extent" is the basin plus 1 mile.</p>
+  <p class="note">Areas are measured on the clipped polygons. "Basin" is the hand-edited Rock Creek basin above the USGS gauge, as on the Map page; "Transducer basin" is the basin above the stream transducer, clipped to it; "Lidar extent" is the basin plus 1 mile.</p>
   <div class="scroll"><table id="units"></table></div>
   <p class="note" style="margin-top:14px">Source: Washington Geological Survey, Surface geology, 1:24,000—GIS data (<a href="https://fortress.wa.gov/dnr/geologydata/publications/data_download/ger_portal_surface_geology_24k.zip">ger_portal_surface_geology_24k.zip</a>), clipped by <code>scripts/build_geology.py</code>. Original maps:</p><ul class="note" id="srcs"></ul><p class="note">Lidar: USGS 3DEP 1-m bare earth (King County 2021).</p>
 </div></section>
@@ -86,32 +88,101 @@ const ll=c=>c.map(p=>[p[1],p[0]]);
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const status=(m,e)=>{$('status').textContent=m;$('status').className=e?'err':''};
 const AC=4046.8564224; // m2 per acre
+const GAUGES=[
+  {id:'usgs',dir:'left',short:'USGS Flow and Rain Gauge',name:'USGS Flow and Rain Gauge',kind:'USGS 12118400, Rock Creek at Hwy 516',lat:47.36232,lon:-122.01095,color:'#0a5c4f',
+   html:'Streamflow since 1956, rainfall since 2003.<br>Elevation about 560 ft; drainage area 11.2 sq mi.<br><a href="flow.html">Flow and rainfall data</a> · <a href="https://waterdata.usgs.gov/monitoring-location/USGS-12118400/">USGS page</a>'},
+  {id:'298',dir:'left',short:'Maple Valley Rain Gauge',name:'Maple Valley Rain Gauge',kind:'CoCoRaHS WA-KG-298 (Maple Valley 1.5 S)',lat:47.379516,lon:-122.02289,color:'#e07b00',
+   html:'Daily readings since Oct 2022. Elevation 519 ft.<br><a href="rain.html">Rainfall comparison</a> · <a href="https://dex.cocorahs.org/stations/WA-KG-298">CoCoRaHS page</a>'},
+  {id:'rav',dir:'left',short:'Ravensdale Weather',name:'Ravensdale Weather',kind:'King County weather station RAV_WS',lat:47.35422,lon:-121.98984,color:'#2a9d3a',
+   html:'Daily rainfall since Dec 2023, plus air temperature, pressure and solar radiation.<br><a href="rain.html">Rainfall comparison</a> · <a href="https://green2.kingcounty.gov/hydrology/GaugeSite.aspx?G_ID=2279">King County page</a>'},
+  {id:'328',short:'Black Diamond Rain Gauge',name:'Black Diamond Rain Gauge',kind:'CoCoRaHS WA-KG-328 (Black Diamond 5.5 E)',lat:47.317088,lon:-121.893743,color:'#a63d9a',
+   html:'Daily readings since Jan 2026.<br><a href="rain.html">Rainfall comparison</a> · <a href="https://dex.cocorahs.org/stations/WA-KG-328">CoCoRaHS page</a>'}
+];
 const topo=L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:16,attribution:'USGS The National Map'});
-const esri=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagery &copy; Esri, Maxar, Earthstar Geographics'});
-const blank=L.layerGroup();
-const map=L.map('map',{layers:[blank],maxZoom:19});
-const ctl=L.control.layers({'Lidar hillshade only':blank,'Topographic (USGS)':topo,'Imagery (Esri)':esri},null,{collapsed:false}).addTo(map);
-map.createPane('terrain').style.zIndex=240;map.createPane('geo').style.zIndex=300;map.createPane('top').style.zIndex=450;
+const esri=L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagery &copy; Esri, Maxar, Earthstar Geographics'}),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19}),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,opacity:.7})]);
+const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'&copy; OpenStreetMap contributors'});
+const map=L.map('map',{layers:[topo],maxZoom:20});
+const ctl=L.control.layers({'Topographic (USGS)':topo,'Imagery (Esri World Imagery, with roads and labels)':esri,'Streets (OpenStreetMap)':osm},null,{collapsed:false}).addTo(map);
+map.createPane('terrain').style.zIndex=250;map.createPane('geo').style.zIndex=300;map.createPane('top').style.zIndex=450;
 L.control.scale({imperial:true,metric:false}).addTo(map);
+const ro=L.control({position:'bottomleft'});ro.onAdd=()=>{const d=L.DomUtil.create('div','elev');d.textContent='Lidar ground: move over the map';return d};
 
 // lidar extent: the traced basin plus 1 mile, as on the home map
 const ring=BASIN.map(p=>[p[0],p[1]]);if(ring[0][0]!==ring.at(-1)[0]||ring[0][1]!==ring.at(-1)[1])ring.push(ring[0]);
 const EXT=turf.buffer(turf.polygon([ring]),1,{units:'miles',steps:16});
-const extL=L.geoJSON(EXT,{pane:'top',style:{color:'#3d3d3d',weight:2,dashArray:'8 6',fill:false},interactive:false}).addTo(map);
-ctl.addOverlay(extL,'Extent of 1-m lidar data');
-map.fitBounds(extL.getBounds(),{padding:[10,10]});
-let basinPoly=turf.polygon([ring]),basinSrc='traced';
-fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{if(!m)return;const hs=L.imageOverlay('terrain/hillshade.png',m.bounds,{opacity:.9,pane:'terrain'}).addTo(map);ctl.addOverlay(hs,'Lidar hillshade')}).catch(()=>{});
-const top=L.layerGroup().addTo(map);
-L.polyline(ll(ROCK),{pane:'top',color:'#1f6fd1',weight:4,opacity:.95}).addTo(top).bindTooltip('Rock Creek',{sticky:true,className:'lbl'});
-L.polygon(ll(PARCEL),{pane:'top',color:'#ff6f59',weight:3,fillColor:'#ff6f59',fillOpacity:.15}).addTo(top).bindTooltip('Ravens Corner site',{sticky:true,className:'lbl'});
-L.circleMarker([47.36232,-122.01095],{pane:'top',radius:7,color:'#fff',weight:2,fillColor:'#0a5c4f',fillOpacity:1}).addTo(top).bindTooltip('USGS 12118400',{className:'lbl'});
-ctl.addOverlay(top,'Rock Creek, site and USGS gauge');
-const basinReady=Promise.all(['data/basin_edited.json','terrain/basin_burned.json'].map(f=>fetch(f).then(r=>r.ok?r.json():null).catch(()=>null))).then(([ed,b])=>{
-  let c=ed?ed.geometry.coordinates[0]:(b&&b.polygon?b.polygon:null);
-  if(c){c=c.map(p=>[p[0],p[1]]);if(c[0][0]!==c.at(-1)[0]||c[0][1]!==c.at(-1)[1])c.push(c[0]);basinPoly=turf.polygon([c]);basinSrc=ed?'published':'lidar'}
-  const bl=L.geoJSON(basinPoly,{pane:'top',style:{color:'#1b998b',weight:3,fill:false}}).addTo(map).bindTooltip('Rock Creek basin above the USGS gauge',{sticky:true,className:'lbl'});
+{const extL=L.geoJSON(EXT,{pane:'top',style:{color:'#3d3d3d',weight:2,dashArray:'8 6',fill:false},interactive:false});
+ const cs=EXT.geometry.coordinates[0],tp=cs.reduce((a,b)=>b[1]>a[1]?b:a);
+ const lab=L.marker([tp[1],tp[0]],{interactive:false,keyboard:false,icon:L.divIcon({className:'extlab',iconSize:[170,58],iconAnchor:[85,58],
+   html:'<span>Extent of 1-m Lidar data</span><svg width="14" height="30" viewBox="0 0 14 30" aria-hidden="true"><line x1="7" y1="0" x2="7" y2="24" stroke="#3d3d3d" stroke-width="2"/><path d="M1 21 L7 30 L13 21 Z" fill="#3d3d3d"/></svg>'})});
+ const g=L.layerGroup([extL,lab]).addTo(map);ctl.addOverlay(g,'Extent of 1-m lidar data');map.fitBounds(extL.getBounds(),{padding:[10,10]})}
+
+// lidar layers, as on the home map
+fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{if(!m)return;
+  const hs=L.imageOverlay('terrain/hillshade.png',m.bounds,{opacity:.7,pane:'terrain'}).addTo(map);
+  const tint=L.imageOverlay('terrain/tint.png',m.bounds,{opacity:.85,pane:'terrain'});
+  const cont=L.layerGroup();let got=false;
+  cont.on('add',()=>{if(got)return;got=true;fetch('terrain/contours.json').then(r=>r.json()).then(C=>{const rend=L.canvas({padding:.3,pane:'terrain'});
+    C.forEach(([z,c])=>{const big=z%100===0;L.polyline(ll(c),{renderer:rend,color:'#6b3e1e',weight:big?1.5:.6,opacity:big?.9:.55,interactive:false}).addTo(cont)})})});
+  const aoi=L.latLngBounds(m.bounds),c5=L.layerGroup();let c5img=null,c5seq=0;
+  const upd5=()=>{if(!map.hasLayer(c5))return;
+    if(map.getZoom()<14){if(c5img){c5.removeLayer(c5img);c5img=null}ro.getContainer().textContent='Zoom in closer to see the 5 ft contours';return}
+    const v=map.getBounds();if(!v.intersects(aoi))return;
+    const bb=L.latLngBounds([Math.max(v.getSouth(),aoi.getSouth()),Math.max(v.getWest(),aoi.getWest())],[Math.min(v.getNorth(),aoi.getNorth()),Math.min(v.getEast(),aoi.getEast())]);
+    const crs=map.options.crs,a=crs.project(bb.getSouthWest()),b2=crs.project(bb.getNorthEast());
+    const p1=map.latLngToContainerPoint(bb.getNorthWest()),p2=map.latLngToContainerPoint(bb.getSouthEast());
+    const W=Math.min(4000,Math.round((p2.x-p1.x)*(window.devicePixelRatio||1))),H=Math.min(4000,Math.round((p2.y-p1.y)*(window.devicePixelRatio||1)));if(W<10||H<10)return;
+    const url='https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox='+[a.x,a.y,b2.x,b2.y].map(x=>x.toFixed(1)).join(',')+
+      '&bboxSR=3857&imageSR=3857&size='+W+','+H+'&format=png32&f=image&renderingRule='+encodeURIComponent('{"rasterFunction":"Preset 5ft Contour Interval"}');
+    const seq=++c5seq,im=L.imageOverlay(url,bb,{pane:'terrain',opacity:.9,interactive:false});
+    im.once('load',()=>{if(seq!==c5seq){c5.removeLayer(im);return}if(c5img)c5.removeLayer(c5img);c5img=im});c5.addLayer(im)};
+  map.on('moveend',upd5);c5.on('add',upd5);c5.on('remove',()=>{c5img=null});
+  ctl.addOverlay(hs,'Lidar hillshade');ctl.addOverlay(tint,'Lidar elevation colours');ctl.addOverlay(c5,'Lidar contours, 5 ft (1 m lidar; zoom in)');ctl.addOverlay(cont,'Lidar contours, 20 ft (bold every 100 ft)');
+  ro.addTo(map);
+  const im=new Image();im.onload=()=>{
+    const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const cx=cv.getContext('2d');cx.drawImage(im,0,0);
+    const px=cx.getImageData(0,0,im.width,im.height).data,crs=map.options.crs;
+    const nw=crs.project(L.latLng(m.bounds[1][0],m.bounds[0][1])),se=crs.project(L.latLng(m.bounds[0][0],m.bounds[1][1]));
+    const read=q=>{const p=crs.project(q);const i=Math.floor((p.x-nw.x)/(se.x-nw.x)*im.width),j=Math.floor((p.y-nw.y)/(se.y-nw.y)*im.height);
+      if(i<0||j<0||i>=im.width||j>=im.height)return null;const k=(j*im.width+i)*4;return px[k+3]?(px[k]*256+px[k+1])/10:null};
+    const show=e=>{const z=read(e.latlng);ro.getContainer().textContent=z==null?'Lidar ground: outside the lidar area':`Lidar ground: ${z.toFixed(1)} ft (NAVD 88)`};
+    map.on('mousemove',show);map.on('click',show);
+  };im.src='terrain/dem.png';
+}).catch(()=>{});
+
+// features, as on the home map
+L.polyline(ll(ROCK),{pane:'top',color:'#1f6fd1',weight:5,opacity:.9}).addTo(map)
+  .bindPopup('<b>Rock Creek</b><br>Flows north-west past the site and the USGS Flow and Rain Gauge to the Cedar River at Maple Valley.').bindTooltip('Rock Creek',{sticky:true,className:'lbl'});
+L.polygon(ll(PARCEL),{pane:'top',color:'#ff6f59',weight:3,fill:false}).addTo(map)
+  .bindPopup('<b>Ravens Corner site</b><br>King County parcel 3022079009').bindTooltip('Site',{permanent:true,direction:'top',className:'lbl'});
+GAUGES.forEach(g=>L.circleMarker([g.lat,g.lon],{pane:'top',radius:9,color:'#fff',weight:2,fillColor:g.color,fillOpacity:1}).addTo(map)
+  .bindPopup(`<b>${g.name}</b><br><i>${g.kind}</i><br>${g.html}`).bindTooltip(g.short,{permanent:true,direction:g.dir||'right',offset:[g.dir==='left'?-10:10,0],className:'lbl'}));
+L.circleMarker([47.35869,-121.9703],{pane:'top',radius:7,color:'#fff',weight:2,fillColor:'#c0392b',fillOpacity:1}).addTo(map)
+  .bindPopup('<b>On-site well</b><br>Installed 1999 (32 ft), deepened 2000 to 56 ft. Clay and boulders to 8 ft, till and boulders to 25 ft, gravel 25 to 56 ft.<br>Depth to water about 32.5 ft (elev. 598.6) Sept 2, 2026.')
+  .bindTooltip('Well',{permanent:true,direction:'right',offset:[8,0],className:'lbl'});
+L.polyline([[47.35785,-121.97064],[47.35763,-121.97075]],{pane:'top',color:'#e6a100',weight:6}).addTo(map)
+  .bindPopup('<b>Culvert under SE Kent-Kangley Road</b><br>Invert elevation 619 ft.').bindTooltip('Culvert',{permanent:true,direction:'left',offset:[-8,0],className:'lbl'});
+L.circleMarker([47.35608,-121.97047],{pane:'top',radius:7,color:'#fff',weight:2,fillColor:'#e6a100',fillOpacity:1}).addTo(map)
+  .bindPopup('<b>Rock Creek stream transducer</b><br>Transducer elevation about 618 ft.').bindTooltip('Stream transducer',{permanent:true,direction:'bottom',offset:[0,8],className:'lbl'});
+
+// basins: the hand-edited Rock Creek outline (this browser's edits on the Map page, else the published edit, else the lidar result) and the transducer basin clipped to it
+let basinPoly=turf.polygon([ring]),basinSrc='traced',tdxPoly=null;
+const sqmi=g=>turf.area(g)/2589988.11;
+const basinReady=Promise.all(['data/basin_edited.json','terrain/basin_burned.json','terrain/basin_transducer.json'].map(f=>fetch(f).then(r=>r.ok?r.json():null).catch(()=>null))).then(([ed,b,t])=>{
+  let c=null;
+  try{const s=JSON.parse(localStorage.getItem('rc_basin_edit_v2')||'null');if(Array.isArray(s)&&s.length>2){c=s.map(p=>[p[1],p[0]]);basinSrc='edited on the Map page in this browser'}}catch(e){}
+  if(!c&&ed){c=ed.geometry.coordinates[0];basinSrc='published hand-edited'}
+  if(!c&&b&&b.polygon){c=b.polygon;basinSrc='lidar, not hand-edited'}
+  if(c){c=c.map(p=>[p[0],p[1]]);if(c[0][0]!==c.at(-1)[0]||c[0][1]!==c.at(-1)[1])c.push(c[0]);basinPoly=turf.polygon([c])}
+  const bl=L.geoJSON(basinPoly,{pane:'top',style:{color:'#1b998b',weight:3,fill:false}}).addTo(map).bindTooltip('Rock Creek basin',{sticky:true,className:'lbl'})
+    .bindPopup(`<b>Rock Creek basin above the USGS gauge</b><br>${sqmi(basinPoly).toFixed(2)} sq mi (USGS Estimate: 11.2)<br><small>Outline: ${basinSrc}.</small>`);
   ctl.addOverlay(bl,'Rock Creek basin');
+  if(t&&t.polygon){const raw=turf.polygon([[...t.polygon,t.polygon[0]].map(([x,y])=>[x,y])]);
+    try{tdxPoly=turf.intersect(raw,basinPoly)}catch(e){tdxPoly=raw}
+    if(tdxPoly){const tl=L.geoJSON(tdxPoly,{pane:'top',style:{color:'#e6a100',weight:3,fill:false}}).addTo(map).bindTooltip('Basin above the transducer',{sticky:true,className:'lbl'})
+      .bindPopup(`<b>Rock Creek basin above the stream transducer</b><br>${sqmi(tdxPoly).toFixed(2)} sq mi<br><small>Lidar delineation clipped to the Rock Creek basin outline.</small>`);
+      ctl.addOverlay(tl,'Basin above the stream transducer')}}
 });
 
 const clip=(f,poly)=>{try{return turf.intersect(f,poly)}catch(e){return null}};
@@ -124,8 +195,8 @@ async function run(){
   const U={},feats=[];
   G.units.features.forEach(f=>{const p=f.properties,g=clip(f,EXT);if(!g)return;const key=p.quad+'|'+p.unit;g.properties={...p,key};feats.push(g);
     const d=G.dmu[p.quad+'|'+p.qunit]||{};
-    const u=U[key]=U[key]||{key,code:p.label||p.unit,quad:p.quad,pub:p.pub,sym:p.sym,name:d.name||'',age:d.age||'',desc:d.desc||'',ext:0,basin:0,color:G.colors[p.sym]};
-    u.ext+=area(g);u.basin+=area(clip(g,basinPoly))});
+    const u=U[key]=U[key]||{key,code:p.label||p.unit,quad:p.quad,pub:p.pub,sym:p.sym,name:d.name||'',age:d.age||'',desc:d.desc||'',ext:0,basin:0,tdx:0,color:G.colors[p.sym]};
+    u.ext+=area(g);u.basin+=area(clip(g,basinPoly));if(tdxPoly)u.tdx+=area(clip(g,tdxPoly))});
   const op=()=>$('op').value/100;
   geoL=L.geoJSON({type:'FeatureCollection',features:feats},{pane:'geo',style:f=>({color:'#333',weight:.6,opacity:.6,fillColor:rgba(U[f.properties.key]?.color),fillOpacity:op()}),
     onEachFeature:(f,l)=>{const u=U[f.properties.key];l.bindPopup(`<b>${esc(u.code)}</b> ${esc(u.name)}${u.age?` (${esc(u.age)})`:''}<br><i>${esc(u.quad)} quadrangle, ${esc(u.pub)}</i><br><small>${esc((u.desc||'').slice(0,500))}${(u.desc||'').length>500?'…':''}</small>`)}}).addTo(map);
@@ -136,13 +207,13 @@ async function run(){
   const faults=[];G.faults.features.forEach(f=>{try{turf.flattenEach(f,g=>{const parts=turf.lineSplit(g,turf.polygonToLine(EXT)).features;(parts.length?parts:[g]).forEach(p=>{const c=p.geometry.coordinates,m=turf.along(p,turf.length(p)/2);if(c.length>1&&turf.booleanPointInPolygon(m,EXT)){p.properties=f.properties;faults.push(p)}})})}catch(e){}});
   if(faults.length){const fl=L.geoJSON({type:'FeatureCollection',features:faults},{pane:'geo',style:f=>({color:'#b00020',weight:2.5,dashArray:/concealed/.test(f.properties.desc)?'2 5':/inferred|questionable/.test(f.properties.desc)?'8 5':null}),
     onEachFeature:(f,l)=>l.bindTooltip(esc(f.properties.desc)+` (${esc(f.properties.pub)})`,{sticky:true,className:'lbl'})}).addTo(map);ctl.addOverlay(fl,'Faults')}
-  const rows=Object.values(U).sort((a,b)=>b.basin-a.basin||b.ext-a.ext),tE=rows.reduce((s,u)=>s+u.ext,0),tB=rows.reduce((s,u)=>s+u.basin,0);
-  const C={};rows.forEach(u=>{const k=`${u.code}: ${u.name||u.sym}`;C[k]=(C[k]||0)+u.basin});
+  const rows=Object.values(U).sort((a,b)=>b.basin-a.basin||b.ext-a.ext),tE=rows.reduce((s,u)=>s+u.ext,0),tB=rows.reduce((s,u)=>s+u.basin,0),tT=rows.reduce((s,u)=>s+u.tdx,0)||1;
+  const C2={};rows.forEach(u=>{C2[u.code]=(C2[u.code]||0)+u.tdx});const C={};rows.forEach(u=>{const k=`${u.code}: ${u.name||u.sym}`;C[k]=(C[k]||0)+u.basin});
   $('figs').innerHTML=Object.entries(C).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`<div><b>${(100*v/tB).toFixed(0)}%</b><span>${esc(k)} in the basin</span></div>`).join('')+
-    `<div><b>${(tB/AC/640).toFixed(1)} sq mi</b><span>Basin area mapped (${basinSrc} outline)</span></div>`;
-  $('units').innerHTML='<thead><tr><th>Unit</th><th>Description</th><th>Age</th><th>Map</th><th>Basin (acres)</th><th>Basin (%)</th><th>Lidar extent (acres)</th><th>Lidar extent (%)</th></tr></thead><tbody>'+
-    rows.map(u=>`<tr><td><span class="sw" style="background:${rgba(u.color)}"></span><b>${esc(u.code)}</b></td><td><details><summary>${esc(u.name||u.sym)}</summary><p>${esc(u.desc||'No description in the WGS data.')}</p></details></td><td>${esc(u.age)}</td><td>${esc(u.quad)} (${esc(u.pub)})</td><td>${Math.round(u.basin/AC).toLocaleString()}</td><td>${(100*u.basin/tB).toFixed(1)}</td><td>${Math.round(u.ext/AC).toLocaleString()}</td><td>${(100*u.ext/tE).toFixed(1)}</td></tr>`).join('')+
-    `<tr><td><b>Total</b></td><td></td><td></td><td></td><td><b>${Math.round(tB/AC).toLocaleString()}</b></td><td>100</td><td><b>${Math.round(tE/AC).toLocaleString()}</b></td><td>100</td></tr></tbody>`;
+    `<div><b>${(tB/AC/640).toFixed(1)} sq mi</b><span>Rock Creek basin mapped (outline: ${esc(basinSrc)})</span></div>`+(tdxPoly?`<div><b>${(100*(C2['Qt']||0)/tT).toFixed(0)}% Qt</b><span>in the ${(tT/AC/640).toFixed(2)} sq mi basin above the transducer</span></div>`:'');
+  $('units').innerHTML='<thead><tr><th>Unit</th><th>Description</th><th>Age</th><th>Map</th><th>Basin (acres)</th><th>Basin (%)</th><th>Transducer basin (acres)</th><th>Transducer basin (%)</th><th>Lidar extent (acres)</th><th>Lidar extent (%)</th></tr></thead><tbody>'+
+    rows.map(u=>`<tr><td><span class="sw" style="background:${rgba(u.color)}"></span><b>${esc(u.code)}</b></td><td><details><summary>${esc(u.name||u.sym)}</summary><p>${esc(u.desc||'No description in the WGS data.')}</p></details></td><td>${esc(u.age)}</td><td>${esc(u.quad)} (${esc(u.pub)})</td><td>${Math.round(u.basin/AC).toLocaleString()}</td><td>${(100*u.basin/tB).toFixed(1)}</td><td>${Math.round(u.tdx/AC).toLocaleString()}</td><td>${(100*u.tdx/tT).toFixed(1)}</td><td>${Math.round(u.ext/AC).toLocaleString()}</td><td>${(100*u.ext/tE).toFixed(1)}</td></tr>`).join('')+
+    `<tr><td><b>Total</b></td><td></td><td></td><td></td><td><b>${Math.round(tB/AC).toLocaleString()}</b></td><td>100</td><td><b>${Math.round(tT/AC).toLocaleString()}</b></td><td>100</td><td><b>${Math.round(tE/AC).toLocaleString()}</b></td><td>100</td></tr></tbody>`;
   const seen=new Set();$('srcs').innerHTML=G.sources.filter(s=>!seen.has(s.pub)&&seen.add(s.pub)).map(s=>`<li>${esc(s.citation)} <a href="${esc(s.link)}">${esc(s.link)}</a></li>`).join('');
   status(`Loaded ${feats.length} geologic unit polygons and ${faults.length} fault segments from the Washington Geological Survey 1:24,000 map.`);
 }
