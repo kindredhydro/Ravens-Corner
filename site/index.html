@@ -207,8 +207,7 @@ const tdx=L.circleMarker([47.35608,-121.97047],{radius:7,color:'#fff',weight:2,f
 items.push({layer:tdx,name:'Rock Creek stream transducer',kind:'Elevation about 618 ft',sw:'',color:'#e6a100'});
 map.fitBounds(L.featureGroup(items.map(i=>i.layer)).getBounds(),{padding:[30,30]});
 // ---- editing the lidar (burned) basin outline
-function sqmi(lls){const lat0=lls[0].lat*Math.PI/180,kx=111320*Math.cos(lat0),ky=110574;let A=0;
-  for(let i=0;i<lls.length;i++){const p=lls[i],q=lls[(i+1)%lls.length];A+=(p.lng*kx)*(q.lat*ky)-(q.lng*kx)*(p.lat*ky)}return Math.abs(A)/2/2589988.11}
+function sqmi(lls){const P=lls.map(p=>[p.lng,p.lat]);P.push(P[0]);return turf.area(turf.polygon([P]))/2589988.11}
 function simplify(lls,tolM){const lat0=lls[0].lat*Math.PI/180,P=lls.map(p=>[p.lng*111320*Math.cos(lat0),p.lat*110574]);const keep=new Uint8Array(P.length);keep[0]=keep[P.length-1]=1;
   const st=[[0,P.length-1]];while(st.length){const [a,b]=st.pop();let dm=0,im=-1;const [ax,ay]=P[a],[bx,by]=P[b],L2=(bx-ax)**2+(by-ay)**2||1;
     for(let i=a+1;i<b;i++){const t=Math.max(0,Math.min(1,((P[i][0]-ax)*(bx-ax)+(P[i][1]-ay)*(by-ay))/L2));const dx=P[i][0]-(ax+t*(bx-ax)),dy=P[i][1]-(ay+t*(by-ay));const dd=Math.hypot(dx,dy);if(dd>dm){dm=dd;im=i}}
