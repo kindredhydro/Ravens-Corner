@@ -88,16 +88,14 @@ td small{color:var(--mute)}
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
-  <h2>Annual runoff against annual recharge</h2>
+  <h2>Annual runoff against annual rainfall</h2>
   <div class="tools">
-    <label for="meth">Recharge method</label>
-    <select id="meth"></select>
-    <label><input type="checkbox" id="lag"> Plot runoff against the previous water year's recharge</label>
+    <label><input type="checkbox" id="lag"> Plot runoff against the previous water year's rainfall</label>
     <button type="button" id="csv" disabled>Download CSV</button>
   </div>
   <div class="figs" id="cfigs"></div>
   <div id="chart"><div class="empty">Downloading rainfall and flow…</div></div>
-  <p class="note">One point per water year (Oct 1 to Sep 30) that the Rainfall page counts in its annual median: water years missing 10 or more days from November to March, or 30 or more days in all, are left out. The line is the least-squares fit, extended back to the recharge at which it predicts zero annual runoff. r is the Pearson correlation coefficient and p its two-sided significance. Because every method computes recharge as a straight-line function of rainfall, r is the same for every method (it equals the correlation between runoff and rainfall); only the slope and intercept change.</p>
+  <p class="note">One point per water year (Oct 1 to Sep 30) that the Rainfall page counts in its annual median: water years missing 10 or more days from November to March, or 30 or more days in all, are left out. Rainfall is the four-gauge water-year average. The line is the least-squares fit, extended back to the rainfall at which it predicts zero annual runoff; divided by the 5,956-acre basin it is the basin recharge equation R = 0.605P − 8.56. r is the Pearson correlation coefficient and p its two-sided significance.</p>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
@@ -161,7 +159,6 @@ const IN=86400*12/(GWA*43560); // cfs-days to inches over the 5,956-acre groundw
 const AF=86400/43560; // cfs-days to acre-feet
 const fmtAF=v=>v==null||isNaN(v)?'':Math.round(v).toLocaleString('en-US');
 function status(msg,err){$('status').textContent=msg;$('status').className=err?'err':''}
-M.forEach(m=>$('meth').insertAdjacentHTML('beforeend',`<option value="${m.id}">${m.name}</option>`));
 $('mt').innerHTML='<thead><tr><th>Method</th><th>Recharge R (in), from water-year rainfall P (in)</th></tr></thead><tbody>'+
   M.map(m=>`<tr><td>${m.name}</td><td>R = ${m.a}P${m.b?` − ${Math.abs(m.b)}`:''}</td></tr>`).join('')+'</tbody>';
 
@@ -213,8 +210,8 @@ function stats(x,y){const n=x.length;if(n<3)return null;const mx=x.reduce((a,b)=
   const r=sxy/Math.sqrt(sxx*syy),slope=sxy/sxx,icpt=my-slope*mx,df=n-2,t=r*Math.sqrt(df/Math.max(1e-12,1-r*r)),p=ibeta(df/2,.5,df/(df+t*t));
   return {n,r,r2:r*r,slope,icpt,p}}
 
-function pairs(){const m=M.find(x=>x.id===$('meth').value),lag=$('lag').checked,P=[];
-  used.forEach(o=>{if(lag){const prev=used.find(z=>z.wy===o.wy-1);if(prev)P.push({wy:o.wy,x:rech(m,prev.p),y:o.qaf,xw:o.wy-1})}else P.push({wy:o.wy,x:rech(m,o.p),y:o.qaf,xw:o.wy})});return {m,lag,P}}
+function pairs(){const lag=$('lag').checked,P=[];
+  used.forEach(o=>{if(lag){const prev=used.find(z=>z.wy===o.wy-1);if(prev)P.push({wy:o.wy,x:prev.p,y:o.qaf,xw:o.wy-1})}else P.push({wy:o.wy,x:o.p,y:o.qaf,xw:o.wy})});return {lag,P}}
 function draw(){
   const B=M[0],ow=M.find(m=>m.id==='ow-c'),ti=M.find(m=>m.id==='ti-c'),Mx=id=>M.find(m=>m.id===id),mp=med(used.map(o=>o.p)),mq=med(used.map(o=>o.qin)),mqaf=med(used.map(o=>o.qaf));
   const sR=stats(used.map(o=>o.p),used.map(o=>o.qaf));
@@ -224,13 +221,13 @@ function draw(){
     `<div><b>${fmt(rech(ow,mp),0)} in/yr</b><span>Forested outwash recharge (central)</span><span>${fmt(rech(Mx('ow-lo'),mp),0)} to ${fmt(rech(Mx('ow-hi'),mp),0)} in/yr across published methods</span></div>`+
     `<div><b>${fmt(rech(ti,mp),0)} in/yr</b><span>Forested till recharge (central)</span><span>${fmt(rech(Mx('ti-lo'),mp),0)} to ${fmt(rech(Mx('ti-hi'),mp),0)} in/yr across published methods</span></div>`+
     `<div><b>${fmtAF(mqaf)} acre-ft/yr</b><span>Median Rock Creek runoff</span><span>${fmt(mq,1)} in over the 5,956-acre basin, ${fmt(100*mq/mp,0)}% of median rainfall</span></div>`+
-    (sR?`<div><b>r = ${fmt(sR.r,2)}</b><span>Runoff against recharge, same year</span><span>R² = ${fmt(sR.r2,2)}, p = ${sR.p<0.001?'<0.001':fmt(sR.p,3)}, n = ${sR.n}</span></div>`:'');
+    (sR?`<div><b>r = ${fmt(sR.r,2)}</b><span>Runoff against rainfall, same year</span><span>R² = ${fmt(sR.r2,2)}, p = ${sR.p<0.001?'<0.001':fmt(sR.p,3)}, n = ${sR.n}</span></div>`:'');
   scatter();table();
 }
 function scatter(){
-  const {m,lag,P}=pairs(),st=stats(P.map(p=>p.x),P.map(p=>p.y));
+  const {lag,P}=pairs(),st=stats(P.map(p=>p.x),P.map(p=>p.y));
   $('cfigs').innerHTML=st?`<div><b>r = ${fmt(st.r,2)}</b><span>Pearson correlation</span></div><div><b>R² = ${fmt(st.r2,2)}</b><span>Share of runoff variance explained</span></div>`+
-    `<div><b>p = ${st.p<0.001?'<0.001':fmt(st.p,3)}</b><span>Two-sided, n = ${st.n} water years</span></div><div><b>${fmtAF(st.slope)}</b><span>Runoff (acre-ft) = ${fmtAF(st.slope)} × recharge (in) ${st.icpt<0?'−':'+'} ${fmtAF(Math.abs(st.icpt))}</span></div>`+(st.slope>0&&st.icpt<0?`<div><b>${fmt(-st.icpt/st.slope,1)} in/yr</b><span>Recharge at which the fit predicts zero runoff</span></div>`:''):'<div><b>n/a</b><span>Too few water years</span></div>';
+    `<div><b>p = ${st.p<0.001?'<0.001':fmt(st.p,3)}</b><span>Two-sided, n = ${st.n} water years</span></div><div><b>${fmtAF(st.slope)}</b><span>Runoff (acre-ft) = ${fmtAF(st.slope)} × rainfall (in) ${st.icpt<0?'−':'+'} ${fmtAF(Math.abs(st.icpt))}</span></div>`+(st.slope>0&&st.icpt<0?`<div><b>${fmt(-st.icpt/st.slope,1)} in</b><span>Rainfall at which the fit predicts zero runoff</span></div>`:''):'<div><b>n/a</b><span>Too few water years</span></div>';
   if(!window.Plotly){$('chart').innerHTML='<div class="empty">The chart library could not load. The table still works.</div>';return}
   const ink=getComputedStyle(document.body).color,line=getComputedStyle($('figs')).borderTopColor,ax={gridcolor:line,zerolinecolor:line,color:ink};
   const xs=P.map(p=>p.x),xmin=Math.min(...xs),x1=Math.max(...xs)*1.05;
@@ -238,14 +235,14 @@ function scatter(){
   const xi=st&&st.slope>0?-st.icpt/st.slope:null,x0=xi!=null&&xi>=0&&xi<xmin?xi:xmin,xlo=Math.max(0,x0-0.05*(x1-x0));
   const tr=[{x:xs,y:P.map(p=>p.y),text:P.map(p=>'WY'+p.wy),type:'scatter',mode:'markers+text',textposition:'top center',textfont:{size:11,color:ink},
     marker:{size:10,color:'#2f6fd6',line:{color:'#fff',width:1}},customdata:P.map(p=>p.xw),
-    hovertemplate:`%{text}<br>Recharge${lag?' (WY%{customdata})':''}: %{x:.1f} in<br>Runoff: %{y:,.0f} acre-ft<extra></extra>`}];
+    hovertemplate:`%{text}<br>Rainfall${lag?' (WY%{customdata})':''}: %{x:.1f} in<br>Runoff: %{y:,.0f} acre-ft<extra></extra>`}];
   if(st)tr.push({x:[x0,x1],y:[st.slope*x0+st.icpt,st.slope*x1+st.icpt],type:'scatter',mode:'lines',line:{color:ink,width:2,dash:'dash'},hoverinfo:'skip'});
   const ch=$('chart');if(!ch.data)ch.innerHTML='';
   Plotly.react(ch,tr,{margin:{l:64,r:20,t:30,b:60},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,sans-serif',color:ink,size:13},showlegend:false,
-    xaxis:{...ax,title:{text:`${lag?"Previous water year's ":'Annual '}recharge, ${m.name} (in/yr)`},range:[xlo,x1]},yaxis:{...ax,title:{text:'Annual runoff, Rock Creek at USGS 12118400 (acre-ft/yr)'},tickformat:',.0f',rangemode:'tozero'},
+    xaxis:{...ax,title:{text:`${lag?"Previous water year's ":'Water-year '}rainfall, average of the gauges (in)`},range:[xlo,x1]},yaxis:{...ax,title:{text:'Annual runoff, Rock Creek at USGS 12118400 (acre-ft/yr)'},tickformat:',.0f',rangemode:'tozero'},
     annotations:st?[{xref:'paper',yref:'paper',x:0,y:1.02,xanchor:'left',yanchor:'bottom',showarrow:false,font:{color:ink,size:13},
       text:`r = ${fmt(st.r,2)}, R² = ${fmt(st.r2,2)}, p ${st.p<0.001?'< 0.001':'= '+fmt(st.p,3)}, n = ${st.n}`}]:[]},
-    {responsive:true,displaylogo:false,toImageButtonOptions:{filename:'runoff-vs-recharge'}});
+    {responsive:true,displaylogo:false,toImageButtonOptions:{filename:'runoff-vs-rainfall'}});
 }
 function table(){
   $('tab').innerHTML='<thead><tr><th>Water year</th><th>Rain (in)</th><th>Rain days</th><th>Nov–Mar days missing</th><th>Used</th>'+M.map(m=>`<th>${m.name.replace(/ \(.*/,'')} (in)</th>`).join('')+'<th>Basin recharge (acre-ft)</th><th>Runoff (acre-ft)</th><th>Runoff % of rain</th><th>Gauges</th></tr></thead><tbody>'+
@@ -254,8 +251,6 @@ function table(){
     `<tr><td><b>Median, ${used.length} years</b></td><td><b>${fmt(med(used.map(o=>o.p)),2)}</b></td><td colspan="3"></td>`+M.map(m=>`<td><b>${fmt(med(used.map(o=>rech(m,o.p))))}</b></td>`).join('')+
     `<td><b>${fmtAF(med(used.map(o=>rech(M[0],o.p)*GWA/12)))}</b></td><td><b>${fmtAF(med(used.map(o=>o.qaf)))}</b></td><td colspan="2"></td></tr></tbody>`;
 }
-$('meth').value='basin';
-$('meth').addEventListener('change',()=>used.length&&scatter());
 $('lag').addEventListener('change',()=>used.length&&scatter());
 $('csv').addEventListener('click',()=>{
   const head=['Water year','Rain (in)','Rain days','Nov-Mar days missing','Used',...M.map(m=>m.name+' (in)'),'Basin recharge (acre-ft)','Runoff (acre-ft)','Runoff (in over 5,956-acre basin)','Gauges'];
