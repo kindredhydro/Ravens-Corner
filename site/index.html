@@ -233,7 +233,7 @@ function xsUpdate(){
     {x:X,y:wt,type:'scatter',mode:'lines',name:'Estimated water table',line:{color:'#1565c0',width:2,dash:'dash'},connectgaps:false,hovertemplate:'%{x:,} ft: water table %{y:.1f} ft<extra></extra>'}];
   spans.forEach((r,i)=>tr.push({x:[r.d0,r.d1],y:[r.k.z,r.k.z],type:'scatter',mode:'lines',name:'Lake surface',showlegend:i===0,line:{color:'#1e88e5',width:6},hoverinfo:'skip'}));
   const pc=ctlPts.filter(c=>c.name);
-  tr.push({x:pc.map(c=>c.d),y:pc.map(c=>c.z),text:pc.map(c=>c.name),type:'scatter',mode:'markers+text',textposition:'top center',textfont:{size:11,color:ink},name:'Water-table control',marker:{size:9,color:'#0d47a1',line:{color:'#fff',width:1}},hovertemplate:'%{text}<extra></extra>'});
+  tr.push({x:pc.map(c=>c.d),y:pc.map(c=>c.z),text:pc.map(c=>c.name),type:'scatter',mode:'markers+text',textposition:pc.map(c=>c.d<0.1*D?'top right':c.d>0.9*D?'top left':'top center'),textfont:{size:11,color:ink},name:'Water-table control',marker:{size:9,color:'#0d47a1',line:{color:'#fff',width:1}},hovertemplate:'%{text}<extra></extra>'});
   if(!box.data)box.innerHTML='';
   Plotly.react(box,tr,{margin:{l:64,r:20,t:30,b:56},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,sans-serif',color:ink,size:13},
     legend:{orientation:'h',y:1.12,x:0},hovermode:'x unified',
