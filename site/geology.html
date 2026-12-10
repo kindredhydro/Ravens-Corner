@@ -91,7 +91,7 @@ const status=(m,e)=>{$('status').textContent=m;$('status').className=e?'err':''}
 const AC=4046.8564224; // m2 per acre
 const GAUGES=[
   {id:'usgs',dir:'left',short:'USGS Flow and Rain Gauge',name:'USGS Flow and Rain Gauge',kind:'USGS 12118400, Rock Creek at Hwy 516',lat:47.36232,lon:-122.01095,color:'#0a5c4f',
-   html:'Streamflow since 1956, rainfall since 2003.<br>Elevation about 560 ft; drainage area 11.2 sq mi.<br><a href="flow.html">Flow and rainfall data</a> · <a href="https://waterdata.usgs.gov/monitoring-location/USGS-12118400/">USGS page</a>'},
+   html:'Streamflow since 1956, rainfall since 2003.<br>Elevation about 560 ft; drainage area 7,170 acres.<br><a href="flow.html">Flow and rainfall data</a> · <a href="https://waterdata.usgs.gov/monitoring-location/USGS-12118400/">USGS page</a>'},
   {id:'298',dir:'left',short:'Maple Valley Rain Gauge',name:'Maple Valley Rain Gauge',kind:'CoCoRaHS WA-KG-298 (Maple Valley 1.5 S)',lat:47.379516,lon:-122.02289,color:'#e07b00',
    html:'Daily readings since Oct 2022. Elevation 519 ft.<br><a href="rain.html">Rainfall comparison</a> · <a href="https://dex.cocorahs.org/stations/WA-KG-298">CoCoRaHS page</a>'},
   {id:'rav',dir:'left',short:'Ravensdale Weather',name:'Ravensdale Weather',kind:'King County weather station RAV_WS',lat:47.35422,lon:-121.98984,color:'#2a9d3a',
@@ -177,12 +177,12 @@ const basinReady=Promise.all(['data/basin_edited.json','terrain/basin_burned.jso
   if(!c&&b&&b.polygon){c=b.polygon;basinSrc='lidar, not hand-edited'}
   if(c){c=c.map(p=>[p[0],p[1]]);if(c[0][0]!==c.at(-1)[0]||c[0][1]!==c.at(-1)[1])c.push(c[0]);basinPoly=turf.polygon([c])}
   const bl=L.geoJSON(basinPoly,{pane:'top',style:{color:'#1b998b',weight:3,fill:false}}).addTo(map).bindTooltip('Rock Creek basin',{sticky:true,className:'lbl'})
-    .bindPopup(`<b>Rock Creek basin above the USGS gauge</b><br>${sqmi(basinPoly).toFixed(2)} sq mi (USGS Estimate: 11.2)<br><small>Outline: ${basinSrc}.</small>`);
+    .bindPopup(`<b>Rock Creek basin above the USGS gauge</b><br>${Math.round(sqmi(basinPoly)*640).toLocaleString()} acres (USGS Estimate: 7,170)<br><small>Outline: ${basinSrc}.</small>`);
   ctl.addOverlay(bl,'Rock Creek basin');
   if(t&&t.polygon){const raw=turf.polygon([[...t.polygon,t.polygon[0]].map(([x,y])=>[x,y])]);
     try{tdxPoly=turf.intersect(raw,basinPoly)}catch(e){tdxPoly=raw}
     if(tdxPoly){const tl=L.geoJSON(tdxPoly,{pane:'top',style:{color:'#e6a100',weight:3,fill:false}}).addTo(map).bindTooltip('Basin above the transducer',{sticky:true,className:'lbl'})
-      .bindPopup(`<b>Rock Creek basin above the stream transducer</b><br>${sqmi(tdxPoly).toFixed(2)} sq mi<br><small>Lidar delineation clipped to the Rock Creek basin outline.</small>`);
+      .bindPopup(`<b>Rock Creek basin above the stream transducer</b><br>${Math.round(sqmi(tdxPoly)*640).toLocaleString()} acres<br><small>Lidar delineation clipped to the Rock Creek basin outline.</small>`);
       ctl.addOverlay(tl,'Basin above the stream transducer')}}
 });
 
@@ -234,7 +234,7 @@ async function run(){
   const rows=Object.values(U).sort((a,b)=>b.basin-a.basin||b.ext-a.ext),tE=rows.reduce((s,u)=>s+u.ext,0),tB=rows.reduce((s,u)=>s+u.basin,0),tT=rows.reduce((s,u)=>s+u.tdx,0)||1;
   const C2={};rows.forEach(u=>{C2[u.code]=(C2[u.code]||0)+u.tdx});const C={};rows.forEach(u=>{const k=`${u.code}: ${u.name||u.sym}`;C[k]=(C[k]||0)+u.basin});
   $('figs').innerHTML=Object.entries(C).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`<div><b>${(100*v/tB).toFixed(0)}%</b><span>${esc(k)} in the basin</span></div>`).join('')+
-    `<div><b>${(tB/AC/640).toFixed(1)} sq mi</b><span>Rock Creek basin mapped (outline: ${esc(basinSrc)})</span></div>`+(tdxPoly?`<div><b>${(100*(C2['Qt']||0)/tT).toFixed(0)}% Qt</b><span>in the ${(tT/AC/640).toFixed(2)} sq mi basin above the transducer</span></div>`:'');
+    `<div><b>${Math.round(sqmi(basinPoly)*640).toLocaleString()} acres</b><span>Rock Creek basin mapped (outline: ${esc(basinSrc)})</span></div>`+(tdxPoly?`<div><b>${(100*(C2['Qt']||0)/tT).toFixed(0)}% Qt</b><span>in the ${Math.round(sqmi(tdxPoly)*640).toLocaleString()}-acre basin above the transducer</span></div>`:'');
   // one row per unit code, listing the maps it appears on
   const M={};rows.forEach(u=>{const m=M[u.unit]=M[u.unit]||{unit:u.unit,code:u.code,key:u.key,parts:[],ext:0,basin:0,tdx:0};m.parts.push(u);m.ext+=u.ext;m.basin+=u.basin;m.tdx+=u.tdx});
   const rk=c=>{const i=AGE.indexOf(c);return i<0?AGE.length-1.5:i};
