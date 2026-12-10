@@ -191,7 +191,7 @@ fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{
 
 // ---- cross section A–A′: draggable line, lidar ground profile and an interpolated water table
 let demRead=null;const LAKES=[];
-const XS_KEY='rc_xsec_v1',XS_DEF=[[47.36232,-122.01095],[47.35869,-121.9703],[47.35195,-121.94138],[47.33124,-121.92281]],NODE_FT=2000,FT=0.3048;
+const XS_KEY='rc_xsec_v1',XS_DEF=[[47.36232,-122.01095],[47.35869,-121.9703],[47.35195,-121.94138],[47.33086,-121.92251]],NODE_FT=2000,FT=0.3048;
 const XS_CTL=[{name:'On-site well',ll:[47.35869,-121.9703],z:600},{name:'Rock Creek at USGS gauge',ll:[47.36232,-122.01095],z:559}];
 function xsDensify(P){const out=[P[0]];for(let i=1;i<P.length;i++){const a=L.latLng(P[i-1]),b=L.latLng(P[i]),n=Math.max(1,Math.round(map.distance(a,b)/FT/NODE_FT));
   for(let k=1;k<=n;k++)out.push([a.lat+(b.lat-a.lat)*k/n,a.lng+(b.lng-a.lng)*k/n])}return out}
