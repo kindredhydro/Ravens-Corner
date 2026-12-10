@@ -89,7 +89,7 @@ const ll=c=>c.map(p=>[p[1],p[0]]);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const GAUGES=[
   {id:'usgs',dir:'left',short:'USGS Flow and Rain Gauge',name:'USGS Flow and Rain Gauge',kind:'USGS 12118400, Rock Creek at Hwy 516',lat:47.36232,lon:-122.01095,color:'#0a5c4f',
-   html:'Streamflow since 1956, rainfall since 2003.<br>Elevation about 560 ft; drainage area 11.2 sq mi.<br><a href="flow.html">Flow and rainfall data</a> · <a href="https://waterdata.usgs.gov/monitoring-location/USGS-12118400/">USGS page</a>'},
+   html:'Streamflow since 1956, rainfall since 2003.<br>Elevation about 560 ft; drainage area 7,170 acres.<br><a href="flow.html">Flow and rainfall data</a> · <a href="https://waterdata.usgs.gov/monitoring-location/USGS-12118400/">USGS page</a>'},
   {id:'298',dir:'left',short:'Maple Valley Rain Gauge',name:'Maple Valley Rain Gauge',kind:'CoCoRaHS WA-KG-298 (Maple Valley 1.5 S)',lat:47.379516,lon:-122.02289,color:'#e07b00',
    html:'Daily readings since Oct 2022. Elevation 519 ft.<br><a href="rain.html">Rainfall comparison</a> · <a href="https://dex.cocorahs.org/stations/WA-KG-298">CoCoRaHS page</a>'},
   {id:'rav',dir:'left',short:'Ravensdale Weather',name:'Ravensdale Weather',kind:'King County weather station RAV_WS',lat:47.35422,lon:-121.98984,color:'#2a9d3a',
@@ -133,7 +133,7 @@ fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{
     const pub=ed?ed.geometry.coordinates[0].slice(0,-1):b.polygon,src=ed?'published':'lidar';
     const lb=L.polygon(ll(pub),{color:'#1b998b',weight:3,fill:false}).addTo(map)
       .bindTooltip('Rock Creek basin',{sticky:true,className:'lbl'});
-    const pop=()=>lb.bindPopup(`<b>Rock Creek basin above the USGS gauge</b><br>${sqmi(lb.getLatLngs()[0]).toFixed(2)} sq mi (USGS Estimate: 11.2)<br><small>Delineated from the 3DEP lidar with Rock Creek burned in, then edited by hand.</small>`);pop();lb.on('popupopen',pop);
+    const pop=()=>lb.bindPopup(`<b>Rock Creek basin above the USGS gauge</b><br>${Math.round(sqmi(lb.getLatLngs()[0])*640).toLocaleString()} acres (USGS Estimate: 7,170)<br><small>Delineated from the 3DEP lidar with Rock Creek burned in, then edited by hand.</small>`);pop();lb.on('popupopen',pop);
     ctl.addOverlay(lb,'Rock Creek basin');
     addItem({layer:lb,name:'Rock Creek basin',kind:'Above the USGS gauge, lidar delineation edited by hand',sw:'line',color:'#1b998b'});
     setupEdit(lb,src);
@@ -145,8 +145,8 @@ fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{
         const P=lb.getLatLngs()[0].map(p=>[p.lng,p.lat]);P.push(P[0]);let g=null;
         try{g=turf.intersect(raw,turf.polygon([P]))}catch(e){g=raw}
         tl.clearLayers();if(!g)return;tl.addData(g);const a=turf.area(g)/2589988.11;
-        tl.bindPopup(`<b>Rock Creek basin above the stream transducer</b><br>${a.toFixed(2)} sq mi<br><small>Delineated from the 3DEP lidar with Rock Creek burned in (${t.areaSqMi.toFixed(2)} sq mi unclipped), then clipped so it follows the Rock Creek basin outline wherever the two cross.</small>`);
-        it.kind=`${a.toFixed(2)} sq mi, follows the Rock Creek basin outline where they meet`;renderList()})};
+        tl.bindPopup(`<b>Rock Creek basin above the stream transducer</b><br>${Math.round(a*640).toLocaleString()} acres<br><small>Delineated from the 3DEP lidar with Rock Creek burned in (${Math.round(t.areaSqMi*640).toLocaleString()} acres unclipped), then clipped so it follows the Rock Creek basin outline wherever the two cross.</small>`);
+        it.kind=`${Math.round(a*640).toLocaleString()} acres, follows the Rock Creek basin outline where they meet`;renderList()})};
       items.push(it);basinChanged();
       ctl.addOverlay(tl,'Basin above the stream transducer');
     });
@@ -223,7 +223,7 @@ function setupEdit(poly,src){
   if(pts)poly.setLatLngs(pts);
   const out=document.getElementById('earea'),cnt=()=>poly.getLatLngs()[0].length,btn=document.getElementById('ebtn');let editing=false,sel=-1,handles=L.layerGroup().addTo(map);
   const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(poly.getLatLngs()[0].map(p=>[+p.lat.toFixed(6),+p.lng.toFixed(6)])))}catch(e){}};
-  const show=()=>{window.basinChanged&&basinChanged();const a=sqmi(poly.getLatLngs()[0]);out.textContent=`${a.toFixed(2)} sq mi, ${cnt()} corners${localStorage.getItem(KEY)?' (edited in this browser)':src==='published'?' (published outline)':' (lidar result)'}`};
+  const show=()=>{window.basinChanged&&basinChanged();const a=sqmi(poly.getLatLngs()[0]);out.textContent=`${Math.round(a*640).toLocaleString()} acres, ${cnt()} corners${localStorage.getItem(KEY)?' (edited in this browser)':src==='published'?' (published outline)':' (lidar result)'}`};
   const icon=L.divIcon({className:'vh',iconSize:[12,12]}),micon=L.divIcon({className:'vh mid',iconSize:[10,10]});
   const draw=()=>{handles.clearLayers();if(!editing)return;const P=poly.getLatLngs()[0];
     P.forEach((p,i)=>{const h=L.marker(p,{icon,draggable:true,keyboard:false,title:'Drag to move. Right-click or double-click to delete.'}).addTo(handles);
@@ -242,7 +242,7 @@ function setupEdit(poly,src){
   document.getElementById('edel').onclick=()=>{const P=poly.getLatLngs()[0];if(sel<0||P.length<=3)return;P.splice(sel,1);sel=-1;poly.setLatLngs(P);save();show();draw()};
   document.getElementById('ereset').onclick=()=>{try{localStorage.removeItem(KEY)}catch(e){}poly.setLatLngs(orig);draw();show()};
   document.getElementById('egeo').onclick=()=>{const P=poly.getLatLngs()[0].map(p=>[+p.lng.toFixed(6),+p.lat.toFixed(6)]);P.push(P[0]);
-    const gj={type:'Feature',properties:{name:'Rock Creek basin above USGS 12118400 (edited from lidar)',areaSqMi:+sqmi(poly.getLatLngs()[0]).toFixed(3)},geometry:{type:'Polygon',coordinates:[P]}};
+    const gj={type:'Feature',properties:{name:'Rock Creek basin above USGS 12118400 (edited from lidar)',areaSqMi:+sqmi(poly.getLatLngs()[0]).toFixed(3),areaAcres:Math.round(sqmi(poly.getLatLngs()[0])*640)},geometry:{type:'Polygon',coordinates:[P]}};
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(gj)],{type:'application/geo+json'}));a.download='rock-creek-basin-edited.geojson';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
   show();
 }
