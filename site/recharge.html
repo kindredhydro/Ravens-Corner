@@ -227,7 +227,7 @@ function draw(){
 function scatter(){
   const {lag,P}=pairs(),st=stats(P.map(p=>p.x),P.map(p=>p.y));
   $('cfigs').innerHTML=st?`<div><b>r = ${fmt(st.r,2)}</b><span>Pearson correlation</span></div><div><b>R² = ${fmt(st.r2,2)}</b><span>Share of runoff variance explained</span></div>`+
-    `<div><b>p = ${st.p<0.001?'<0.001':fmt(st.p,3)}</b><span>Two-sided, n = ${st.n} water years</span></div><div><b>${fmtAF(st.slope)}</b><span>Runoff (acre-ft) = ${fmtAF(st.slope)} × rainfall (in) ${st.icpt<0?'−':'+'} ${fmtAF(Math.abs(st.icpt))}</span></div>`+(st.slope>0&&st.icpt<0?`<div><b>${fmt(-st.icpt/st.slope,1)} in/yr</b><span>Rainfall at which the fit predicts zero runoff</span></div>`:''):'<div><b>n/a</b><span>Too few water years</span></div>';
+    `<div><b>p = ${st.p<0.001?'<0.001':fmt(st.p,3)}</b><span>Two-sided, n = ${st.n} water years</span></div><div><b>${fmtAF(st.slope)}</b><span>Runoff (acre-ft) = ${fmtAF(st.slope)} × rainfall (in) ${st.icpt<0?'−':'+'} ${fmtAF(Math.abs(st.icpt))}</span></div>`+(st.slope>0&&st.icpt<0?`<div><b>${fmt(-st.icpt/st.slope,1)} in</b><span>Rainfall at which the fit predicts zero runoff</span></div>`:''):'<div><b>n/a</b><span>Too few water years</span></div>';
   if(!window.Plotly){$('chart').innerHTML='<div class="empty">The chart library could not load. The table still works.</div>';return}
   const ink=getComputedStyle(document.body).color,line=getComputedStyle($('figs')).borderTopColor,ax={gridcolor:line,zerolinecolor:line,color:ink};
   const xs=P.map(p=>p.x),xmin=Math.min(...xs),x1=Math.max(...xs)*1.05;
