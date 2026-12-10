@@ -88,13 +88,13 @@ const BASIN=[[-122.01101, 47.3598], [-122.00219, 47.35645], [-121.99546, 47.3573
 const ll=c=>c.map(p=>[p[1],p[0]]);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const GAUGES=[
-  {id:'usgs',dir:'left',short:'USGS gauge 12118400',name:'USGS 12118400 Rock Creek at Hwy 516',kind:'Flow and rain gauge (USGS)',lat:47.36232,lon:-122.01095,color:'#0a5c4f',
+  {id:'usgs',dir:'left',short:'USGS Flow and Rain Gauge',name:'USGS Flow and Rain Gauge',kind:'USGS 12118400, Rock Creek at Hwy 516',lat:47.36232,lon:-122.01095,color:'#0a5c4f',
    html:'Streamflow since 1956, rainfall since 2003.<br>Elevation about 560 ft; drainage area 11.2 sq mi.<br><a href="flow.html">Flow and rainfall data</a> · <a href="https://waterdata.usgs.gov/monitoring-location/USGS-12118400/">USGS page</a>'},
-  {id:'298',dir:'left',short:'WA-KG-298 (Maple Valley)',name:'WA-KG-298 Maple Valley 1.5 S',kind:'Rain gauge (CoCoRaHS)',lat:47.379516,lon:-122.02289,color:'#e07b00',
+  {id:'298',dir:'left',short:'Maple Valley Rain Gauge',name:'Maple Valley Rain Gauge',kind:'CoCoRaHS WA-KG-298 (Maple Valley 1.5 S)',lat:47.379516,lon:-122.02289,color:'#e07b00',
    html:'Daily readings since Oct 2022. Elevation 519 ft.<br><a href="rain.html">Rainfall comparison</a> · <a href="https://dex.cocorahs.org/stations/WA-KG-298">CoCoRaHS page</a>'},
-  {id:'rav',dir:'left',short:'RAV_WS (King County)',name:'RAV_WS Ravensdale Weather Station',kind:'Rain gauge and weather station (King County)',lat:47.35422,lon:-121.98984,color:'#2a9d3a',
+  {id:'rav',dir:'left',short:'Ravensdale Weather',name:'Ravensdale Weather',kind:'King County weather station RAV_WS',lat:47.35422,lon:-121.98984,color:'#2a9d3a',
    html:'Daily rainfall since Dec 2023, plus air temperature, pressure and solar radiation.<br><a href="rain.html">Rainfall comparison</a> · <a href="https://green2.kingcounty.gov/hydrology/GaugeSite.aspx?G_ID=2279">King County page</a>'},
-  {id:'328',short:'WA-KG-328 (Black Diamond)',name:'WA-KG-328 Black Diamond 5.5 E',kind:'Rain gauge (CoCoRaHS)',lat:47.317088,lon:-121.893743,color:'#a63d9a',
+  {id:'328',short:'Black Diamond Rain Gauge',name:'Black Diamond Rain Gauge',kind:'CoCoRaHS WA-KG-328 (Black Diamond 5.5 E)',lat:47.317088,lon:-121.893743,color:'#a63d9a',
    html:'Daily readings since Jan 2026.<br><a href="rain.html">Rainfall comparison</a> · <a href="https://dex.cocorahs.org/stations/WA-KG-328">CoCoRaHS page</a>'}
 ];
 const list=document.getElementById('list');
@@ -180,7 +180,7 @@ fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{
 L.control.scale({imperial:true,metric:false}).addTo(map);
 const items=[];
 const creek=L.polyline(ll(ROCK),{color:'#1f6fd1',weight:5,opacity:.9}).addTo(map)
-  .bindPopup('<b>Rock Creek</b><br>Flows north-west past the site and the USGS gauge to the Cedar River at Maple Valley. Near the site the channel is about 10 ft wide at elevation about 621 ft.')
+  .bindPopup('<b>Rock Creek</b><br>Flows north-west past the site and the USGS Flow and Rain Gauge to the Cedar River at Maple Valley. Near the site the channel is about 10 ft wide at elevation about 621 ft.')
   .bindTooltip('Rock Creek',{sticky:true,className:'lbl'});
 items.push({layer:creek,name:'Rock Creek',kind:'Stream, headwaters to the Cedar River',sw:'line',color:'#1f6fd1'});
 const site=L.polygon(ll(PARCEL),{color:'#ff6f59',weight:3,fill:false}).addTo(map)

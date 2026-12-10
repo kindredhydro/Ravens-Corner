@@ -68,7 +68,7 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
 <header class="band"><div class="wrap">
   <nav><a href="./">Map</a><a href="flow.html" aria-current="page">Rock Creek Flow and Rainfall</a><a href="annual.html">Annual and Monthly Flow Summary</a><a href="rain.html">Rainfall</a><a href="highflow.html">Rainfall and Flow Analysis</a></nav>
   <h1>Rock Creek flow and rainfall</h1>
-  <p class="sub">Downloads daily mean discharge and daily rainfall (or 15-minute data) from the <a href="https://api.waterdata.usgs.gov/">USGS Water Data API</a>. Set up for Rock Creek at Highway 516 near Ravensdale, WA (USGS 12118400).</p>
+  <p class="sub">Downloads daily mean discharge and daily rainfall (or 15-minute data) from the <a href="https://api.waterdata.usgs.gov/">USGS Water Data API</a>. Set up for the USGS Flow and Rain Gauge on Rock Creek at Highway 516 near Ravensdale, WA (USGS 12118400).</p>
   <form id="f">
     <div><label for="site">USGS site number</label><input id="site" value="12118400" inputmode="numeric" autocomplete="off"></div>
     <div><label for="kind">Data</label><select id="kind"><option value="daily">Daily (mean flow, total rain)</option><option value="cont">15-minute (instantaneous)</option></select></div>
@@ -171,7 +171,7 @@ async function run(ev){
   $('go').disabled=true;status('Looking up the gauge…');
   try{
     const loc=await fetch(`${API}monitoring-locations/items/USGS-${site}?f=json`).then(r=>r.ok?r.json():null).catch(()=>null);
-    meta={site,name:loc?.properties?.monitoring_location_name||`USGS ${site}`,area:loc?.properties?.drainage_area};
+    meta={site,name:site==='12118400'?'USGS Flow and Rain Gauge':(loc?.properties?.monitoring_location_name||`USGS ${site}`),area:loc?.properties?.drainage_area};
     const base=`monitoring_location_id=USGS-${site}&skipGeometry=true&properties=time,value,approval_status,qualifier&f=json`;
     let q,ta,tb;
     if(kind==='daily'){

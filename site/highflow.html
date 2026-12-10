@@ -69,7 +69,7 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
 <header class="band"><div class="wrap">
   <nav><a href="./">Map</a><a href="flow.html">Rock Creek Flow and Rainfall</a><a href="annual.html">Annual and Monthly Flow Summary</a><a href="rain.html">Rainfall</a><a href="highflow.html" aria-current="page">Rainfall and Flow Analysis</a></nav>
   <h1>Rainfall and flow analysis</h1>
-  <p class="sub">Does Rock Creek only reach high flows once enough rain has fallen in the water year to fill groundwater storage? Each point is a storm: the wettest few-day rain total, paired with the peak daily flow at USGS 12118400 from the day before to two days after.</p>
+  <p class="sub">Does Rock Creek only reach high flows once enough rain has fallen in the water year to fill groundwater storage? Each point is a storm: the wettest few-day rain total, paired with the peak daily flow at the USGS Flow and Rain Gauge (USGS 12118400) from the day before to two days after.</p>
   <div class="ctl">
     <div><label for="ante">Rain before the storm, measured over</label><select id="ante"><option value="wy">The water year to date</option><option value="30">The previous 30 days</option><option value="60" selected>The previous 60 days</option><option value="90">The previous 90 days</option></select></div>
     <div><label for="thr">Rain before the storm, threshold (in)</label><input id="thr" type="number" step="0.5" min="0" value="10"></div>
@@ -98,7 +98,7 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
   <h2>Storms</h2>
   <div class="tools"><button type="button" id="csv">Download CSV</button></div>
   <div class="scroll"><table id="tbl"></table></div>
-  <p class="note">Rain is the daily average of the gauges that reported each day: the USGS gauge (from 2003), King County RAV_WS (from Dec 2023) and CoCoRaHS WA-KG-298 and WA-KG-328 (from 2022, each morning reading assigned to the day before). Rain before the storm is the total from October 1, or over the previous 30, 60 or 90 days, up to the start of the storm window; days with no rain data count as zero, and the table shows how many were missing. Flow is USGS daily mean discharge.</p>
+  <p class="note">Rain is the daily average of the gauges that reported each day: the USGS Flow and Rain Gauge (from 2003), Ravensdale Weather (King County RAV_WS, from Dec 2023), and the Maple Valley Rain Gauge and Black Diamond Rain Gauge (CoCoRaHS WA-KG-298 and WA-KG-328, from 2022, each morning reading assigned to the day before). Rain before the storm is the total from October 1, or over the previous 30, 60 or 90 days, up to the start of the storm window; days with no rain data count as zero, and the table shows how many were missing. Flow is USGS daily mean discharge.</p>
 </div></section>
 </main>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>

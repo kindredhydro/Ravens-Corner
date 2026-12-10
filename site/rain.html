@@ -67,7 +67,7 @@ td small{color:var(--mute)}
 <header class="band"><div class="wrap">
   <nav><a href="./">Map</a><a href="flow.html">Rock Creek Flow and Rainfall</a><a href="annual.html">Annual and Monthly Flow Summary</a><a href="rain.html" aria-current="page">Rainfall</a><a href="highflow.html">Rainfall and Flow Analysis</a></nav>
   <h1>Rainfall</h1>
-  <p class="sub">Daily rainfall at USGS 12118400 (Rock Creek at Hwy 516) overlaid with King County's <a href="https://green2.kingcounty.gov/hydrology/GaugeSite.aspx?G_ID=2279">Ravensdale Weather Station (RAV_WS)</a> and the CoCoRaHS volunteer gauges <a href="https://dex.cocorahs.org/stations/WA-KG-298">WA-KG-298 Maple Valley 1.5 S</a> and <a href="https://dex.cocorahs.org/stations/WA-KG-328">WA-KG-328 Black Diamond 5.5 E</a>.</p>
+  <p class="sub">Daily rainfall at the USGS Flow and Rain Gauge (USGS 12118400, Rock Creek at Hwy 516) overlaid with <a href="https://green2.kingcounty.gov/hydrology/GaugeSite.aspx?G_ID=2279">Ravensdale Weather</a> (King County RAV_WS) and two CoCoRaHS volunteer gauges, the <a href="https://dex.cocorahs.org/stations/WA-KG-298">Maple Valley Rain Gauge</a> (WA-KG-298) and the <a href="https://dex.cocorahs.org/stations/WA-KG-328">Black Diamond Rain Gauge</a> (WA-KG-328).</p>
   <form id="f">
     <div><label for="usgs">USGS site number</label><input id="usgs" value="12118400" inputmode="numeric" autocomplete="off"></div>
     <div><label for="coco">CoCoRaHS stations (comma separated)</label><input id="coco" value="WA-KG-298, WA-KG-328" autocomplete="off"></div>
@@ -79,10 +79,10 @@ td small{color:var(--mute)}
     <button type="button" data-p="60">Last 60 days</button>
     <button type="button" data-p="wy">This water year</button>
     <button type="button" data-p="365">Last 12 months</button>
-    <button type="button" data-p="2022">Since Oct 2022 (Maple Valley start)</button>
+    <button type="button" data-p="2022">Since Oct 2022 (Maple Valley Rain Gauge start)</button>
     <button type="button" data-p="2003">Full record (since Oct 2003)</button>
   </div>
-  <label class="chk"><input type="checkbox" id="kc" checked> Include King County's Ravensdale Weather Station (RAV_WS, daily since Dec 2023, refreshed daily at 9 AM)</label>
+  <label class="chk"><input type="checkbox" id="kc" checked> Include Ravensdale Weather (King County RAV_WS, daily since Dec 2023, refreshed daily at 9 AM)</label>
   <label class="chk"><input type="checkbox" id="shift" checked> Assign each CoCoRaHS morning reading to the previous day, to line up with USGS calendar-day totals</label>
   <div id="status" role="status" aria-live="polite"></div>
 </div></header>
@@ -127,6 +127,7 @@ td small{color:var(--mute)}
 <script>
 {
 const API='https://api.waterdata.usgs.gov/ogcapi/v1/collections/';
+const LBL={'12118400':'USGS Flow and Rain Gauge',RAV_WS:'Ravensdale Weather','WA-KG-298':'Maple Valley Rain Gauge','WA-KG-328':'Black Diamond Rain Gauge'};
 const COCO='https://data.cocorahs.org/export/exportreports.aspx?dtf=1&Format=CSV&ReportDateType=reportdate&TimesInGMT=False';
 const COLORS=['#2f6fd6','#2a9d3a','#e07b00','#a63d9a','#c0392b'];
 const $=id=>document.getElementById(id);
@@ -158,12 +159,12 @@ async function usgs(site,s,e){
     const j=await r.json();out=out.concat(j.features||[]);const n=(j.links||[]).find(l=>l.rel==='next');url=n?n.href:null}
   const name=await fetch(`${API}monitoring-locations/items/USGS-${site}?f=json`).then(r=>r.ok?r.json():null).then(j=>j?.properties?.monitoring_location_name).catch(()=>null);
   const d=new Map();out.forEach(f=>{const p=f.properties;if(p.value!=null)d.set(p.time.slice(0,10),+p.value)});
-  return {id:`USGS ${site}`,name:name||`USGS ${site}`,src:'USGS',d,multi:[]};
+  return {id:LBL[site]||`USGS ${site}`,name:LBL[site]||name||`USGS ${site}`,src:'USGS',d,multi:[]};
 }
 async function kcRav(s,e){
   const r=await fetch('data/rav_ws_daily.csv',{cache:'no-cache'});if(!r.ok)throw new Error('King County RAV_WS data is not available right now.');
   const d=new Map();(await r.text()).trim().split(/\r?\n/).slice(1).forEach(l=>{const [day,v]=l.split(',');if(day>=s&&day<=e&&v!==''&&!isNaN(+v))d.set(day,+v)});
-  return {id:'RAV_WS',name:'RAV_WS Ravensdale Weather Station (King County)',src:'King County',d,multi:[]};
+  return {id:LBL.RAV_WS,name:LBL.RAV_WS,src:'King County',d,multi:[]};
 }
 function csvRows(t){const L=t.trim().split(/\r?\n/);const h=L.shift().split(',').map(x=>x.trim());return L.filter(Boolean).map(l=>{const c=l.split(',').map(x=>x.trim());return Object.fromEntries(h.map((k,i)=>[k,c[i]]))})}
 const amt=v=>v==='T'?0:(v===''||v==null||v==='NA'||isNaN(+v)?null:+v);
@@ -176,7 +177,7 @@ async function coco(st,s,e,shift){
   D.forEach(r=>{if(r.StationNumber!==st)return;name=r.StationName||name;const a=amt(r.TotalPrecipAmt);if(a==null)return;const day=shift?addDays(r.ObservationDate,-1):r.ObservationDate;if(day>=s&&day<=e)d.set(day,(d.get(day)||0)+a)});
   const multi=[];
   M.forEach(r=>{if(r.StationNumber!==st)return;const a=amt(r.TotalPrecipAmt);if(a==null)return;const endObs=(r.EndDateTime||'').slice(0,10);const end=shift?addDays(endObs,-1):endObs;const start=r.StartDate;if(end>=s&&end<=e)multi.push({start,end,a})});
-  return {id:st,name:`${st} ${name}`,src:'CoCoRaHS',d,multi};
+  return {id:LBL[st]||st,name:LBL[st]||`${st} ${name}`,src:'CoCoRaHS',d,multi};
 }
 
 async function run(ev){
@@ -306,7 +307,7 @@ function sheet(){
   const body=days.map(d=>[d,...S.map(x=>x.d.has(d)?x.d.get(d):''),...(a=>a?[+a.v.toFixed(3),a.n]:['',0])(avgDay(d)),...S.filter(x=>x.multi.length).map(x=>{const m=x.multi.filter(z=>z.end===d);return m.length?+m.reduce((a,z)=>a+z.a,0).toFixed(2):''})]);
   return {head,body};
 }
-const note=()=>`Sources: USGS Water Data API; King County Hydrologic Information Center (RAV_WS); CoCoRaHS (data.cocorahs.org). CoCoRaHS readings ${range.shift?'assigned to the day before the morning observation':'on their observation date'}. Downloaded ${new Date().toLocaleString()}.`;
+const note=()=>`Sources: USGS Water Data API; King County Hydrologic Information Center (Ravensdale Weather, RAV_WS); CoCoRaHS (data.cocorahs.org). CoCoRaHS readings ${range.shift?'assigned to the day before the morning observation':'on their observation date'}. Downloaded ${new Date().toLocaleString()}.`;
 const fname=ext=>`rainfall-comparison-${range.s}-to-${range.e}.${ext}`;
 function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 $('csv').addEventListener('click',()=>{const {head,body}=sheet();const c=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v;
