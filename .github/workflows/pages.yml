@@ -5,7 +5,11 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: "15 */6 * * *"   # every 6 hours, to pick up new King County RAV_WS rainfall
+    # 9:00 AM Pacific every day. Cron runs in UTC, so run at both 16:00 and 17:00 UTC
+    # and let the gate job keep only the run that falls in the 9 AM hour in Seattle
+    # (16:00 UTC in summer, 17:00 UTC in winter).
+    - cron: "0 16 * * *"
+    - cron: "0 17 * * *"
 
 permissions:
   contents: read
@@ -17,7 +21,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - id: check
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || [ "$(TZ=America/Los_Angeles date +%H)" = "09" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "go=false" >> "$GITHUB_OUTPUT"; fi
+
   build:
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
