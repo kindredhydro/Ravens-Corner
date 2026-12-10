@@ -234,7 +234,7 @@ async function run(){
   const rows=Object.values(U).sort((a,b)=>b.basin-a.basin||b.ext-a.ext),tE=rows.reduce((s,u)=>s+u.ext,0),tB=rows.reduce((s,u)=>s+u.basin,0),tT=rows.reduce((s,u)=>s+u.tdx,0)||1;
   const C2={};rows.forEach(u=>{C2[u.code]=(C2[u.code]||0)+u.tdx});const C={};rows.forEach(u=>{const k=`${u.code}: ${u.name||u.sym}`;C[k]=(C[k]||0)+u.basin});
   $('figs').innerHTML=Object.entries(C).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`<div><b>${(100*v/tB).toFixed(0)}%</b><span>${esc(k)} in the basin</span></div>`).join('')+
-    `<div><b>${Math.round(tB/AC).toLocaleString()} acres</b><span>Rock Creek basin mapped (outline: ${esc(basinSrc)})</span></div>`+(tdxPoly?`<div><b>${(100*(C2['Qt']||0)/tT).toFixed(0)}% Qt</b><span>in the ${Math.round(tT/AC).toLocaleString()}-acre basin above the transducer</span></div>`:'');
+    `<div><b>${Math.round(sqmi(basinPoly)*640).toLocaleString()} acres</b><span>Rock Creek basin mapped (outline: ${esc(basinSrc)})</span></div>`+(tdxPoly?`<div><b>${(100*(C2['Qt']||0)/tT).toFixed(0)}% Qt</b><span>in the ${Math.round(sqmi(tdxPoly)*640).toLocaleString()}-acre basin above the transducer</span></div>`:'');
   // one row per unit code, listing the maps it appears on
   const M={};rows.forEach(u=>{const m=M[u.unit]=M[u.unit]||{unit:u.unit,code:u.code,key:u.key,parts:[],ext:0,basin:0,tdx:0};m.parts.push(u);m.ext+=u.ext;m.basin+=u.basin;m.tdx+=u.tdx});
   const rk=c=>{const i=AGE.indexOf(c);return i<0?AGE.length-1.5:i};
