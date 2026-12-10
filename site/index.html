@@ -52,6 +52,7 @@ h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
 .vh{background:#fff;border:2px solid #1b998b;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.3)}.vh.sel{background:#ff6f59;border-color:#fff}.vh.mid{background:#ccc;border-color:#666;opacity:.85}
 .elev{background:rgba(255,255,255,.92);color:#14201d;padding:4px 8px;border-radius:4px;font:600 13px Inter,sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .bnote{background:rgba(255,255,255,.94);box-shadow:0 1px 4px rgba(0,0,0,.35);border-radius:6px;padding:8px 30px 8px 10px;max-width:330px;font:13px/1.4 Inter,sans-serif;color:#14201d;position:relative}.bnote b{display:block;margin-bottom:2px}.bnote button{position:absolute;top:4px;right:4px;width:22px;height:22px;min-height:0;padding:0;border:0;background:transparent;font-size:16px;line-height:1;cursor:pointer;color:#14201d}.bnote.min{padding:4px 8px;max-width:none}.bnote.min p,.bnote.min button{display:none}.bnote.min b{margin:0;cursor:pointer}
+.extlab{display:flex;flex-direction:column;align-items:center;pointer-events:none}.extlab span{background:rgba(255,255,255,.9);box-shadow:0 1px 3px rgba(0,0,0,.3);font:600 12px Inter,sans-serif;color:#14201d;padding:2px 6px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -114,7 +115,15 @@ const bn=L.control({position:'topleft'});bn.onAdd=()=>{const d=L.DomUtil.create(
 const ro=L.control({position:'bottomleft'});ro.onAdd=()=>{const d=L.DomUtil.create('div','elev');d.textContent='Lidar ground: move over the map';return d};
 fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{
   if(!m)return;
-  const hs=L.imageOverlay('terrain/hillshade.png',m.bounds,{opacity:.7,pane:'terrain'}).addTo(map);
+  const hs=L.imageOverlay('terrain/hillshade.png',m.bounds,{opacity:.7,pane:'terrain'});
+  // outline of the lidar coverage: the traced basin plus 1 mile, as built by build_terrain.py
+  try{const ring=BASIN.map(p=>[p[0],p[1]]);if(ring[0][0]!==ring.at(-1)[0]||ring[0][1]!==ring.at(-1)[1])ring.push(ring[0]);
+    const ext=turf.buffer(turf.polygon([ring]),1,{units:'miles',steps:16});
+    const extL=L.geoJSON(ext,{style:{color:'#3d3d3d',weight:2,dashArray:'8 6',fill:false},interactive:false});
+    const cs=ext.geometry.coordinates[0],top=cs.reduce((a,b)=>b[1]>a[1]?b:a);
+    const lab=L.marker([top[1],top[0]],{interactive:false,keyboard:false,icon:L.divIcon({className:'extlab',iconSize:[170,58],iconAnchor:[85,58],
+      html:'<span>Extent of 1-m Lidar data</span><svg width="14" height="30" viewBox="0 0 14 30" aria-hidden="true"><line x1="7" y1="0" x2="7" y2="24" stroke="#3d3d3d" stroke-width="2"/><path d="M1 21 L7 30 L13 21 Z" fill="#3d3d3d"/></svg>'})});
+    const ext_g=L.layerGroup([extL,lab]).addTo(map);ctl.addOverlay(ext_g,'Extent of 1-m lidar data');}catch(e){}
   const tint=L.imageOverlay('terrain/tint.png',m.bounds,{opacity:.85,pane:'terrain'});
   const cont=L.layerGroup();let got=false;
   cont.on('add',()=>{if(got)return;got=true;fetch('terrain/contours.json').then(r=>r.json()).then(C=>{const rend=L.canvas({padding:.3,pane:'terrain'});
