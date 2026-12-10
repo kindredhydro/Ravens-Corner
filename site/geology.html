@@ -162,7 +162,7 @@ async function run(){
   $('units').innerHTML='<thead><tr><th>Unit</th><th>Description</th><th>Age</th><th>Basin (acres)</th><th>Basin (%)</th><th>Lidar extent (acres)</th><th>Lidar extent (%)</th></tr></thead><tbody>'+
     rows.map(u=>`<tr><td><span class="sw" style="background:${rgba(u.color)}"></span><b>${esc(u.code)}</b></td><td><details><summary>${esc(u.sym)}${u.name?' — '+esc(u.name):''}</summary><p>${esc(u.desc||'No description in the service.')}${u.quad?` <i>(${esc(u.quad)} 1:100,000 quadrangle)</i>`:''}</p></details></td><td>${esc(u.age)}</td><td>${Math.round(u.basin/AC).toLocaleString()}</td><td>${(100*u.basin/tB).toFixed(1)}</td><td>${Math.round(u.ext/AC).toLocaleString()}</td><td>${(100*u.ext/tE).toFixed(1)}</td></tr>`).join('')+
     `<tr><td><b>Total</b></td><td></td><td></td><td><b>${Math.round(tB/AC).toLocaleString()}</b></td><td>100</td><td><b>${Math.round(tE/AC).toLocaleString()}</b></td><td>100</td></tr></tbody>`;
-  status(`Loaded ${units.length} geologic unit polygons${faults.length?` and ${faults.length} faults`:''} from Washington DNR.`);
+  status(`Loaded ${units.length} geologic unit polygons${faults.length?` and ${faults.length} fault segment${faults.length===1?'':'s'}`:''} from Washington DNR.`);
 }
 $('op').addEventListener('input',()=>geoL&&geoL.setStyle({fillOpacity:$('op').value/100}));
 $('labs').addEventListener('change',()=>$('labs').checked?labL.addTo(map):labL.remove());
