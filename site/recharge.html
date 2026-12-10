@@ -72,7 +72,7 @@ td small{color:var(--mute)}
 <header class="band"><div class="wrap">
   <nav><a href="./">Map</a><a href="flow.html">Rock Creek Flow and Rainfall</a><a href="annual.html">Annual and Monthly Flow Summary</a><a href="rain.html">Rainfall</a><a href="highflow.html">Rainfall and Flow Analysis</a><a href="recharge.html" aria-current="page">Groundwater Recharge</a></nav>
   <h1>Groundwater Recharge</h1>
-  <p class="sub">Estimated recharge from rainfall at the Ravens Corner site for each water year, using the average of the four rain gauges and published USGS precipitation-to-recharge relations for the Puget Sound Lowland. Annual runoff is Rock Creek flow at the USGS gauge (12118400) spread over its 11.2 sq mi drainage area. Rainfall and flow are downloaded live each time the page opens.</p>
+  <p class="sub">Estimated recharge from rainfall at the Ravens Corner site for each water year, using the average of the four rain gauges and published USGS precipitation-to-recharge relations for the Puget Sound Lowland. Annual runoff is the total Rock Creek flow past the USGS gauge (12118400) for each water year, in acre-feet; the gauge drains 11.2 sq mi. Rainfall and flow are downloaded live each time the page opens.</p>
   <div id="status" role="status" aria-live="polite"></div>
 </div></header>
 
@@ -82,7 +82,7 @@ td small{color:var(--mute)}
   <div class="figs" id="figs"></div>
   <div class="memo" style="margin-top:18px">
     <p>The site sits on Vashon recessional outwash (sands and gravels under 2 to 7 ft of silty sand, from the site test pits), under forest. At the basin's median rainfall, forested outwash recharges about <b id="m-ow">31</b> in/yr (63% of rainfall; 49 to 69% across the three methods), and forested till about <b id="m-ti">18</b> in/yr (36%; 30 to 44%). Smaller till catchments in Pierce County have measured as little as 4 to 17%.</p>
-    <p>Two checks bound the estimate. Median rainfall less 20 to 25 in of forest evapotranspiration (Turney and others, 1995) leaves about 24 to 29 in, so the central outwash value is near the top of what the water balance allows and the low method may fit this basin better. Rock Creek's median annual runoff, <b id="m-q">17</b> in, is consistent with a mix of outwash and till recharge, less underflow that leaves the basin without passing the gauge.</p>
+    <p>Two checks bound the estimate. Median rainfall less 20 to 25 in of forest evapotranspiration (Turney and others, 1995) leaves about 24 to 29 in, so the central outwash value is near the top of what the water balance allows and the low method may fit this basin better. Rock Creek's median annual runoff, <b id="m-q">10,000</b> acre-ft (<span id="m-qin">17</span> in over the 11.2 sq mi basin), is consistent with a mix of outwash and till recharge, less underflow that leaves the basin without passing the gauge.</p>
     <p>The values are regional relations applied to site rainfall, not site measurements. Before WY2023 only the USGS gauge has rainfall data, and in WY2026, the one year all four gauges reported, their average was about 10% above the USGS gauge alone, so earlier years may read low.</p>
   </div>
 </div></section>
@@ -97,7 +97,7 @@ td small{color:var(--mute)}
   </div>
   <div class="figs" id="cfigs"></div>
   <div id="chart"><div class="empty">Downloading rainfall and flow…</div></div>
-  <p class="note">One point per water year (Oct 1 to Sep 30) that the Rainfall page counts in its annual median: water years missing 10 or more days from November to March, or 30 or more days in all, are left out. The line is the least-squares fit. r is the Pearson correlation coefficient and p its two-sided significance. Because every method computes recharge as a straight-line function of rainfall, r is the same for every method (it equals the correlation between runoff and rainfall); only the slope and intercept change.</p>
+  <p class="note">One point per water year (Oct 1 to Sep 30) that the Rainfall page counts in its annual median: water years missing 10 or more days from November to March, or 30 or more days in all, are left out. The line is the least-squares fit, extended back to the recharge at which it predicts zero annual runoff. r is the Pearson correlation coefficient and p its two-sided significance. Because every method computes recharge as a straight-line function of rainfall, r is the same for every method (it equals the correlation between runoff and rainfall); only the slope and intercept change.</p>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
@@ -113,7 +113,7 @@ td small{color:var(--mute)}
     <li><b>Low:</b> Bidlake and Payne (2001), Table 4, recharge equations for forest on outwash and for till, from a daily water-balance model on the Kitsap Peninsula.</li>
     <li><b>Central:</b> Vaccaro and others (1997), mean recharge across the Puget Sound Lowland: about 63% of rainfall on coarse-grained (outwash) deposits and 36% on fine-grained (till) deposits.</li>
     <li><b>High:</b> Turney and others (1995), east King County: 69% (outwash) and 44% (till) of rainfall at 60 in and above. The share falls at lower rainfall, so these are upper bounds here.</li>
-    <li><b>Runoff:</b> sum of daily mean flow at USGS 12118400 for the water year, converted to inches over 11.2 sq mi. Rock Creek is groundwater-fed, so runoff is mostly discharged recharge, but it also includes storm runoff, misses underflow and pumping, and storage carries over between years.</li>
+    <li><b>Runoff:</b> sum of daily mean flow at USGS 12118400 for the water year, converted to acre-feet (1 cfs-day = 1.9835 acre-ft). Spread over the 11.2 sq mi basin, 1,000 acre-ft is about 1.67 in. Rock Creek is groundwater-fed, so runoff is mostly discharged recharge, but it also includes storm runoff, misses underflow and pumping, and storage carries over between years.</li>
   </ul>
 </div></section>
 
@@ -156,6 +156,8 @@ const wyLen=w=>((Date.UTC(w,8,30)-Date.UTC(w-1,9,1))/864e5)+1;
 const wetLen=w=>30+31+31+(w%4===0&&(w%100!==0||w%400===0)?29:28)+31;
 const med=a=>{const b=a.slice().sort((x,y)=>x-y),h=b.length>>1;return b.length?(b.length%2?b[h]:(b[h-1]+b[h])/2):null};
 const IN=86400*12/(AREA*27878400); // cfs-days to inches over the basin
+const AF=86400/43560; // cfs-days to acre-feet
+const fmtAF=v=>v==null||isNaN(v)?'':Math.round(v).toLocaleString('en-US');
 function status(msg,err){$('status').textContent=msg;$('status').className=err?'err':''}
 M.forEach(m=>$('meth').insertAdjacentHTML('beforeend',`<option value="${m.id}">${m.name}</option>`));
 $('mt').innerHTML='<thead><tr><th>Method</th><th>Recharge R (in), from water-year rainfall P (in)</th></tr></thead><tbody>'+
@@ -191,7 +193,7 @@ async function run(){
     if(flow.has(d)){o.q+=flow.get(d);o.qn++}
   }
   Y=[...W.values()].map(o=>{const done=`${o.wy}-09-30`<=e,miss=wetLen(o.wy)-o.wet;
-    return {...o,miss,done,qin:o.q*IN,qfull:o.qn>=wyLen(o.wy)-5,use:done&&miss<10&&wyLen(o.wy)-o.n<30&&o.qn>=wyLen(o.wy)-5}});
+    return {...o,miss,done,qin:o.q*IN,qaf:o.q*AF,qfull:o.qn>=wyLen(o.wy)-5,use:done&&miss<10&&wyLen(o.wy)-o.n<30&&o.qn>=wyLen(o.wy)-5}});
   used=Y.filter(o=>o.use);
   status(`Loaded ${G.map(x=>`${x.name}: ${x.d.size} days`).join(' · ')} · Rock Creek flow: ${flow.size} days${failed.length?' · Not available: '+failed.join(', '):''}`,failed.length>0);
   draw();$('csv').disabled=false;
@@ -210,49 +212,51 @@ function stats(x,y){const n=x.length;if(n<3)return null;const mx=x.reduce((a,b)=
   return {n,r,r2:r*r,slope,icpt,p}}
 
 function pairs(){const m=M.find(x=>x.id===$('meth').value),lag=$('lag').checked,P=[];
-  used.forEach(o=>{if(lag){const prev=used.find(z=>z.wy===o.wy-1);if(prev)P.push({wy:o.wy,x:rech(m,prev.p),y:o.qin,xw:o.wy-1})}else P.push({wy:o.wy,x:rech(m,o.p),y:o.qin,xw:o.wy})});return {m,lag,P}}
+  used.forEach(o=>{if(lag){const prev=used.find(z=>z.wy===o.wy-1);if(prev)P.push({wy:o.wy,x:rech(m,prev.p),y:o.qaf,xw:o.wy-1})}else P.push({wy:o.wy,x:rech(m,o.p),y:o.qaf,xw:o.wy})});return {m,lag,P}}
 function draw(){
-  const ow=M[1],ti=M[4],mp=med(used.map(o=>o.p)),mq=med(used.map(o=>o.qin));
-  const sR=stats(used.map(o=>o.p),used.map(o=>o.qin));
-  $('m-ow').textContent=fmt(rech(ow,mp),0);$('m-ti').textContent=fmt(rech(ti,mp),0);$('m-q').textContent=fmt(mq,0);
+  const ow=M[1],ti=M[4],mp=med(used.map(o=>o.p)),mq=med(used.map(o=>o.qin)),mqaf=med(used.map(o=>o.qaf));
+  const sR=stats(used.map(o=>o.p),used.map(o=>o.qaf));
+  $('m-ow').textContent=fmt(rech(ow,mp),0);$('m-ti').textContent=fmt(rech(ti,mp),0);$('m-q').textContent=fmtAF(mqaf);$('m-qin').textContent=fmt(mq,0);
   $('figs').innerHTML=`<div><b>${fmt(mp,1)} in</b><span>Median water-year rainfall</span><span>${used.length} water years, average of the gauges</span></div>`+
     `<div><b>${fmt(rech(ow,mp),0)} in/yr</b><span>Forested outwash recharge (central)</span><span>${fmt(rech(M[0],mp),0)} to ${fmt(rech(M[2],mp),0)} in/yr across methods</span></div>`+
     `<div><b>${fmt(rech(ti,mp),0)} in/yr</b><span>Forested till recharge (central)</span><span>${fmt(rech(M[3],mp),0)} to ${fmt(rech(M[5],mp),0)} in/yr across methods</span></div>`+
-    `<div><b>${fmt(mq,1)} in</b><span>Median Rock Creek runoff</span><span>${fmt(100*mq/mp,0)}% of median rainfall</span></div>`+
+    `<div><b>${fmtAF(mqaf)} acre-ft/yr</b><span>Median Rock Creek runoff</span><span>${fmt(mq,1)} in over the basin, ${fmt(100*mq/mp,0)}% of median rainfall</span></div>`+
     (sR?`<div><b>r = ${fmt(sR.r,2)}</b><span>Runoff against recharge, same year</span><span>R² = ${fmt(sR.r2,2)}, p = ${sR.p<0.001?'<0.001':fmt(sR.p,3)}, n = ${sR.n}</span></div>`:'');
   scatter();table();
 }
 function scatter(){
   const {m,lag,P}=pairs(),st=stats(P.map(p=>p.x),P.map(p=>p.y));
   $('cfigs').innerHTML=st?`<div><b>r = ${fmt(st.r,2)}</b><span>Pearson correlation</span></div><div><b>R² = ${fmt(st.r2,2)}</b><span>Share of runoff variance explained</span></div>`+
-    `<div><b>p = ${st.p<0.001?'<0.001':fmt(st.p,3)}</b><span>Two-sided, n = ${st.n} water years</span></div><div><b>${fmt(st.slope,2)}</b><span>Runoff = ${fmt(st.slope,2)} × recharge ${st.icpt<0?'−':'+'} ${fmt(Math.abs(st.icpt),1)} in</span></div>`:'<div><b>n/a</b><span>Too few water years</span></div>';
+    `<div><b>p = ${st.p<0.001?'<0.001':fmt(st.p,3)}</b><span>Two-sided, n = ${st.n} water years</span></div><div><b>${fmtAF(st.slope)}</b><span>Runoff (acre-ft) = ${fmtAF(st.slope)} × recharge (in) ${st.icpt<0?'−':'+'} ${fmtAF(Math.abs(st.icpt))}</span></div>`+(st.slope>0&&st.icpt<0?`<div><b>${fmt(-st.icpt/st.slope,1)} in/yr</b><span>Recharge at which the fit predicts zero runoff</span></div>`:''):'<div><b>n/a</b><span>Too few water years</span></div>';
   if(!window.Plotly){$('chart').innerHTML='<div class="empty">The chart library could not load. The table still works.</div>';return}
   const ink=getComputedStyle(document.body).color,line=getComputedStyle($('figs')).borderTopColor,ax={gridcolor:line,zerolinecolor:line,color:ink};
-  const xs=P.map(p=>p.x),x0=Math.min(...xs),x1=Math.max(...xs);
+  const xs=P.map(p=>p.x),xmin=Math.min(...xs),x1=Math.max(...xs)*1.05;
+  // start the fitted line where it predicts zero runoff (x-intercept), if that lies below the data
+  const xi=st&&st.slope>0?-st.icpt/st.slope:null,x0=xi!=null&&xi>=0&&xi<xmin?xi:xmin,xlo=Math.max(0,x0-0.05*(x1-x0));
   const tr=[{x:xs,y:P.map(p=>p.y),text:P.map(p=>'WY'+p.wy),type:'scatter',mode:'markers+text',textposition:'top center',textfont:{size:11,color:ink},
     marker:{size:10,color:'#2f6fd6',line:{color:'#fff',width:1}},customdata:P.map(p=>p.xw),
-    hovertemplate:`%{text}<br>Recharge${lag?' (WY%{customdata})':''}: %{x:.1f} in<br>Runoff: %{y:.1f} in<extra></extra>`}];
+    hovertemplate:`%{text}<br>Recharge${lag?' (WY%{customdata})':''}: %{x:.1f} in<br>Runoff: %{y:,.0f} acre-ft<extra></extra>`}];
   if(st)tr.push({x:[x0,x1],y:[st.slope*x0+st.icpt,st.slope*x1+st.icpt],type:'scatter',mode:'lines',line:{color:ink,width:2,dash:'dash'},hoverinfo:'skip'});
   const ch=$('chart');if(!ch.data)ch.innerHTML='';
   Plotly.react(ch,tr,{margin:{l:64,r:20,t:30,b:60},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,sans-serif',color:ink,size:13},showlegend:false,
-    xaxis:{...ax,title:{text:`${lag?"Previous water year's ":'Annual '}recharge, ${m.name} (in)`}},yaxis:{...ax,title:{text:'Annual runoff, Rock Creek at USGS 12118400 (in)'},rangemode:'tozero'},
+    xaxis:{...ax,title:{text:`${lag?"Previous water year's ":'Annual '}recharge, ${m.name} (in/yr)`},range:[xlo,x1]},yaxis:{...ax,title:{text:'Annual runoff, Rock Creek at USGS 12118400 (acre-ft/yr)'},tickformat:',.0f',rangemode:'tozero'},
     annotations:st?[{xref:'paper',yref:'paper',x:0,y:1.02,xanchor:'left',yanchor:'bottom',showarrow:false,font:{color:ink,size:13},
       text:`r = ${fmt(st.r,2)}, R² = ${fmt(st.r2,2)}, p ${st.p<0.001?'< 0.001':'= '+fmt(st.p,3)}, n = ${st.n}`}]:[]},
     {responsive:true,displaylogo:false,toImageButtonOptions:{filename:'runoff-vs-recharge'}});
 }
 function table(){
-  $('tab').innerHTML='<thead><tr><th>Water year</th><th>Rain (in)</th><th>Rain days</th><th>Nov–Mar days missing</th><th>Used</th>'+M.map(m=>`<th>${m.name.replace(/ \(.*/,'')} (in)</th>`).join('')+'<th>Runoff (in)</th><th>Runoff % of rain</th><th>Gauges</th></tr></thead><tbody>'+
+  $('tab').innerHTML='<thead><tr><th>Water year</th><th>Rain (in)</th><th>Rain days</th><th>Nov–Mar days missing</th><th>Used</th>'+M.map(m=>`<th>${m.name.replace(/ \(.*/,'')} (in)</th>`).join('')+'<th>Runoff (acre-ft)</th><th>Runoff % of rain</th><th>Gauges</th></tr></thead><tbody>'+
     Y.slice().reverse().map(o=>`<tr><td>WY${o.wy}${o.done?'':' (partial)'}</td><td>${fmt(o.p,2)}</td><td>${o.n}</td><td>${o.miss}</td><td>${o.use?'Yes':'No'}</td>`+
-      M.map(m=>`<td>${o.use?fmt(rech(m,o.p)):''}</td>`).join('')+`<td>${o.qfull||!o.done?fmt(o.qin):fmt(o.qin)+' <small>(gaps)</small>'}</td><td>${o.use?fmt(100*o.qin/o.p,0)+'%':''}</td><td><small>${[...o.g].join(', ')}</small></td></tr>`).join('')+
+      M.map(m=>`<td>${o.use?fmt(rech(m,o.p)):''}</td>`).join('')+`<td>${o.qfull||!o.done?fmtAF(o.qaf):fmtAF(o.qaf)+' <small>(gaps)</small>'}</td><td>${o.use?fmt(100*o.qin/o.p,0)+'%':''}</td><td><small>${[...o.g].join(', ')}</small></td></tr>`).join('')+
     `<tr><td><b>Median, ${used.length} years</b></td><td><b>${fmt(med(used.map(o=>o.p)),2)}</b></td><td colspan="3"></td>`+M.map(m=>`<td><b>${fmt(med(used.map(o=>rech(m,o.p))))}</b></td>`).join('')+
-    `<td><b>${fmt(med(used.map(o=>o.qin)))}</b></td><td colspan="2"></td></tr></tbody>`;
+    `<td><b>${fmtAF(med(used.map(o=>o.qaf)))}</b></td><td colspan="2"></td></tr></tbody>`;
 }
 $('meth').value='ow-c';
 $('meth').addEventListener('change',()=>used.length&&scatter());
 $('lag').addEventListener('change',()=>used.length&&scatter());
 $('csv').addEventListener('click',()=>{
-  const head=['Water year','Rain (in)','Rain days','Nov-Mar days missing','Used',...M.map(m=>m.name+' (in)'),'Runoff (in)','Gauges'];
-  const rows=Y.map(o=>[o.wy,fmt(o.p,2),o.n,o.miss,o.use?'Yes':'No',...M.map(m=>o.use?fmt(rech(m,o.p),2):''),fmt(o.qin,2),[...o.g].join('; ')]);
+  const head=['Water year','Rain (in)','Rain days','Nov-Mar days missing','Used',...M.map(m=>m.name+' (in)'),'Runoff (acre-ft)','Runoff (in over basin)','Gauges'];
+  const rows=Y.map(o=>[o.wy,fmt(o.p,2),o.n,o.miss,o.use?'Yes':'No',...M.map(m=>o.use?fmt(rech(m,o.p),2):''),Math.round(o.qaf),fmt(o.qin,2),[...o.g].join('; ')]);
   const c=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v;
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['# Ravens Corner recharge by water year. Sources: USGS Water Data API, King County RAV_WS, CoCoRaHS. Downloaded '+new Date().toLocaleString(),head.map(c).join(','),...rows.map(r=>r.map(c).join(','))].join('\r\n')],{type:'text/csv'}));
   a.download='ravens-corner-recharge-by-water-year.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)});
