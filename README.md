@@ -6,7 +6,7 @@ water-year summary and CSV/Excel downloads. It is set up for **USGS 12118400, Ro
 Highway 516 near Ravensdale, WA**, for the Ravens Corner floodplain study, but any USGS site
 number works.
 
-* `site/index.html` is the map (home page) and `site/flow.html` is the flow and rainfall app. It runs in the browser and calls the USGS API directly,
+* `site/index.html` is the map (home page) and `site/flow.html` is the flow and rainfall app. `site/recharge.html` estimates groundwater recharge by water year from the four-gauge rainfall and plots annual runoff against recharge. It runs in the browser and calls the USGS API directly,
   so there is no server or build step. It also works opened straight from disk.
 * `.github/workflows/pages.yml` publishes `site/` to GitHub Pages on every push to `main`.
 
