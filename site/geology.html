@@ -130,7 +130,7 @@ const area=f=>f?turf.area(f):0;
 const rgba=c=>c?`rgba(${c[0]},${c[1]},${c[2]},1)`:'#cccccc';
 let geoL=null,labL=L.layerGroup();
 async function run(){
-  const [units,lyr,faults]=await Promise.all([query(11,'MAP_UNIT_100K,MAP_UNIT_100K_SYMBOL,MAP_UNIT_100K_QUAD_NAME,MAP_UNIT_100K_ID_CONFIDENCE'),
+  let [units,lyr,faults]=await Promise.all([query(11,'MAP_UNIT_100K,MAP_UNIT_100K_SYMBOL,MAP_UNIT_100K_QUAD_NAME,MAP_UNIT_100K_ID_CONFIDENCE'),
     fetch(SVC+'11?f=json').then(r=>r.json()).catch(()=>null),query(7,'*').catch(()=>[])]);
   await basinReady;
   const col={};(lyr?.drawingInfo?.renderer?.uniqueValueInfos||[]).forEach(v=>col[v.value]=v.symbol?.color);
@@ -151,6 +151,8 @@ async function run(){
   feats.forEach(f=>{if(area(f)<2e5)return;let c;try{c=turf.pointOnFeature(f).geometry.coordinates}catch(e){return}
     L.marker([c[1],c[0]],{interactive:false,keyboard:false,icon:L.divIcon({className:'ulab',html:esc(f.properties.MAP_UNIT_100K),iconSize:null})}).addTo(labL)});
   if($('labs').checked)labL.addTo(map);
+  const inside=[];faults.forEach(f=>{try{turf.flattenEach(f,g=>{const parts=turf.lineSplit(g,turf.polygonToLine(EXT)).features;(parts.length?parts:[g]).forEach(p=>{const c=p.geometry.coordinates,m=turf.along(p,turf.length(p)/2);if(c.length>1&&turf.booleanPointInPolygon(m,EXT))inside.push(p)})})}catch(e){}});
+  faults=inside;
   if(faults.length){const fl=L.geoJSON({type:'FeatureCollection',features:faults},{pane:'geo',style:{color:'#b00020',weight:2.5}}).bindTooltip('Fault (WGS 1:100,000)',{sticky:true,className:'lbl'}).addTo(map);ctl.addOverlay(fl,'Faults')}
   const rows=Object.values(U).sort((a,b)=>b.basin-a.basin||b.ext-a.ext),tE=rows.reduce((s,u)=>s+u.ext,0),tB=rows.reduce((s,u)=>s+u.basin,0);
   const grp=re=>rows.filter(u=>re.test(u.code)).reduce((s,u)=>s+u.basin,0)/tB;
