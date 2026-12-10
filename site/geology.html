@@ -47,7 +47,7 @@ td details{max-width:60ch}td summary{cursor:pointer}td details p{font-size:13px;
 .leaflet-popup-content{font:14px/1.45 Inter,sans-serif;margin:12px 14px;max-width:320px}
 .leaflet-popup-content b{font-size:15px}
 .lbl{background:rgba(255,255,255,.88);border:0;box-shadow:0 1px 3px rgba(0,0,0,.3);font:600 12px Inter,sans-serif;color:#14201d;padding:2px 6px}.lbl::before{display:none}
-.ulab{font:700 12px Inter,sans-serif;color:#14201d;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;white-space:nowrap;pointer-events:none}
+.ulab span{position:absolute;transform:translate(-50%,-50%);}.ulab{font:700 12px Inter,sans-serif;color:#14201d;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;white-space:nowrap;pointer-events:none}
 .elev{background:rgba(255,255,255,.92);color:#14201d;padding:4px 8px;border-radius:4px;font:600 13px Inter,sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .extlab{display:flex;flex-direction:column;align-items:center;pointer-events:none}.extlab span{background:rgba(255,255,255,.9);box-shadow:0 1px 3px rgba(0,0,0,.3);font:600 12px Inter,sans-serif;color:#14201d;padding:2px 6px;white-space:nowrap}
 </style>
@@ -67,9 +67,10 @@ td details{max-width:60ch}td summary{cursor:pointer}td details p{font-size:13px;
   <div class="tools">
     <label>Geology opacity <input type="range" id="op" min="0" max="100" value="60"></label>
     <label><input type="checkbox" id="labs" checked> Unit labels</label>
+    <label>Colours <select id="pal"><option value="unit" selected>A distinct colour for each unit</option><option value="wgs">WGS colours (by rock type)</option></select></label>
   </div>
   <div id="map"></div>
-  <p class="note">Unit colours are the Washington Geological Survey's own, which colour by rock type (all glacial drift alike, for example), so read the labels. Each quadrangle keeps its own mapper's units, so the same letter code can mean different things on either side of a quadrangle edge: most of the basin is the Cumberland quadrangle of Vine (1969), a coal-resources map that separates Vashon terrace gravel and stratified drift (Qt, outwash-type deposits) from undivided glacial drift (Qg) but does not map till on its own. Faults are dashed where inferred or concealed. The site test pits found recessional outwash under 2 to 7 ft of silty sand.</p>
+  <p class="note">Each unit gets its own colour by default; the Colours menu switches to the Washington Geological Survey's own colours, which colour by rock type (all glacial drift alike, for example). Every polygon is labelled. Each quadrangle keeps its own mapper's units, so the same letter code can mean different things on either side of a quadrangle edge: most of the basin is the Cumberland quadrangle of Vine (1969), a coal-resources map that separates Vashon terrace gravel and stratified drift (Qt, outwash-type deposits) from undivided glacial drift (Qg) but does not map till on its own. Faults are dashed where inferred or concealed. The site test pits found recessional outwash under 2 to 7 ft of silty sand.</p>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>Map units</h2>
@@ -189,20 +190,40 @@ const clip=(f,poly)=>{try{return turf.intersect(f,poly)}catch(e){return null}};
 const area=f=>f?turf.area(f):0;
 const rgba=c=>c?`rgb(${c[0]},${c[1]},${c[2]})`:'#cccccc';
 let geoL=null,labL=L.layerGroup();
+// distinct colours by unit code (WGS colours group all drift alike)
+const PAL={Qt:'#f2b632',Qpo:'#ffd97a','Qvr(1)':'#f08a4b','Qvr(2)':'#d9663a',Qpf:'#c9a227',Qg:'#9ccc65',Qgt:'#4f9bd9',Qal:'#fff59d',Qyal:'#f3e5ab',
+  Qp:'#8d6e63',Ql:'#e53935',Qlm:'#80deea',af:'#9e9e9e',Tp:'#b39ddb',Tpc:'#7e57c2',Ti:'#ec407a',Tu:'#26a69a',wtr:'#64b5f6'};
+const hashCol=k=>{let h=0;for(const c of k)h=(h*31+c.charCodeAt(0))%360;return `hsl(${h},55%,62%)`};
+const fillOf=u=>$('pal').value==='wgs'?rgba(u.color):(PAL[u.unit]||hashCol(u.unit));
+// label point: the interior point farthest from the polygon's edges (grid search, refined)
+function labelPoint(poly){
+  const r=poly[0],lat0=r[0][1]*Math.PI/180,kx=Math.cos(lat0);
+  const P=poly.map(q=>q.map(([x,y])=>[x*kx,y]));
+  const inside=(x,y)=>{let c=false;for(const q of P)for(let i=0,j=q.length-1;i<q.length;j=i++){const [xi,yi]=q[i],[xj,yj]=q[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
+  const dist=(x,y)=>{let d=Infinity;for(const q of P)for(let i=0,j=q.length-1;i<q.length;j=i++){const [ax,ay]=q[j],[bx,by]=q[i],dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy||1e-30;
+    const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/L2));d=Math.min(d,Math.hypot(x-ax-t*dx,y-ay-t*dy))}return d};
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;P[0].forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
+  let best=null,bd=-1,cx=(x0+x1)/2,cy=(y0+y1)/2,w=(x1-x0),h=(y1-y0);
+  for(let pass=0;pass<4;pass++){const N=pass?9:24;
+    for(let i=0;i<=N;i++)for(let j=0;j<=N;j++){const x=cx-w/2+w*i/N,y=cy-h/2+h*j/N;if(!inside(x,y))continue;const d=dist(x,y);if(d>bd){bd=d;best=[x,y]}}
+    if(!best)break;cx=best[0];cy=best[1];w/=4;h/=4}
+  if(!best){const v=r[0];return [v[0],v[1]]}
+  return [best[0]/kx,best[1]]}
 async function run(){
   const r=await fetch('geology/geology_24k.json');if(!r.ok)throw new Error(`Could not load the geology file (${r.status}).`);
   const G=await r.json();await basinReady;
   const U={},feats=[];
   G.units.features.forEach(f=>{const p=f.properties,g=clip(f,EXT);if(!g)return;const key=p.quad+'|'+p.unit;g.properties={...p,key};feats.push(g);
     const d=G.dmu[p.quad+'|'+p.qunit]||{};
-    const u=U[key]=U[key]||{key,code:p.label||p.unit,quad:p.quad,pub:p.pub,sym:p.sym,name:d.name||'',age:d.age||'',desc:d.desc||'',ext:0,basin:0,tdx:0,color:G.colors[p.sym]};
+    const u=U[key]=U[key]||{key,unit:p.unit,code:p.label||p.unit,quad:p.quad,pub:p.pub,sym:p.sym,name:d.name||'',age:d.age||'',desc:d.desc||'',ext:0,basin:0,tdx:0,color:G.colors[p.sym]};
     u.ext+=area(g);u.basin+=area(clip(g,basinPoly));if(tdxPoly)u.tdx+=area(clip(g,tdxPoly))});
-  const op=()=>$('op').value/100;
-  geoL=L.geoJSON({type:'FeatureCollection',features:feats},{pane:'geo',style:f=>({color:'#333',weight:.6,opacity:.6,fillColor:rgba(U[f.properties.key]?.color),fillOpacity:op()}),
+  window.__U=U;const op=()=>$('op').value/100;
+  geoL=L.geoJSON({type:'FeatureCollection',features:feats},{pane:'geo',style:f=>({color:'#333',weight:.6,opacity:.6,fillColor:fillOf(U[f.properties.key]),fillOpacity:op()}),
     onEachFeature:(f,l)=>{const u=U[f.properties.key];l.bindPopup(`<b>${esc(u.code)}</b> ${esc(u.name)}${u.age?` (${esc(u.age)})`:''}<br><i>${esc(u.quad)} quadrangle, ${esc(u.pub)}</i><br><small>${esc((u.desc||'').slice(0,500))}${(u.desc||'').length>500?'…':''}</small>`)}}).addTo(map);
   ctl.addOverlay(geoL,'Geologic units (1:24,000)');
-  feats.forEach(f=>{if(area(f)<1e5||f.properties.unit==='wtr')return;let c;try{c=turf.pointOnFeature(f).geometry.coordinates}catch(e){return}
-    L.marker([c[1],c[0]],{interactive:false,keyboard:false,icon:L.divIcon({className:'ulab',html:esc(f.properties.label||f.properties.unit),iconSize:null})}).addTo(labL)});
+  feats.forEach(f=>{const g=f.geometry,polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+    polys.forEach(pc=>{if(turf.area(turf.polygon(pc))<200)return;const c=labelPoint(pc);
+      L.marker([c[1],c[0]],{interactive:false,keyboard:false,icon:L.divIcon({className:'ulab',html:`<span>${esc(f.properties.label||f.properties.unit)}</span>`,iconSize:[0,0]})}).addTo(labL)})});
   if($('labs').checked)labL.addTo(map);
   const faults=[];G.faults.features.forEach(f=>{try{turf.flattenEach(f,g=>{const parts=turf.lineSplit(g,turf.polygonToLine(EXT)).features;(parts.length?parts:[g]).forEach(p=>{const c=p.geometry.coordinates,m=turf.along(p,turf.length(p)/2);if(c.length>1&&turf.booleanPointInPolygon(m,EXT)){p.properties=f.properties;faults.push(p)}})})}catch(e){}});
   if(faults.length){const fl=L.geoJSON({type:'FeatureCollection',features:faults},{pane:'geo',style:f=>({color:'#b00020',weight:2.5,dashArray:/concealed/.test(f.properties.desc)?'2 5':/inferred|questionable/.test(f.properties.desc)?'8 5':null}),
@@ -212,11 +233,12 @@ async function run(){
   $('figs').innerHTML=Object.entries(C).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`<div><b>${(100*v/tB).toFixed(0)}%</b><span>${esc(k)} in the basin</span></div>`).join('')+
     `<div><b>${(tB/AC/640).toFixed(1)} sq mi</b><span>Rock Creek basin mapped (outline: ${esc(basinSrc)})</span></div>`+(tdxPoly?`<div><b>${(100*(C2['Qt']||0)/tT).toFixed(0)}% Qt</b><span>in the ${(tT/AC/640).toFixed(2)} sq mi basin above the transducer</span></div>`:'');
   $('units').innerHTML='<thead><tr><th>Unit</th><th>Description</th><th>Age</th><th>Map</th><th>Basin (acres)</th><th>Basin (%)</th><th>Transducer basin (acres)</th><th>Transducer basin (%)</th><th>Lidar extent (acres)</th><th>Lidar extent (%)</th></tr></thead><tbody>'+
-    rows.map(u=>`<tr><td><span class="sw" style="background:${rgba(u.color)}"></span><b>${esc(u.code)}</b></td><td><details><summary>${esc(u.name||u.sym)}</summary><p>${esc(u.desc||'No description in the WGS data.')}</p></details></td><td>${esc(u.age)}</td><td>${esc(u.quad)} (${esc(u.pub)})</td><td>${Math.round(u.basin/AC).toLocaleString()}</td><td>${(100*u.basin/tB).toFixed(1)}</td><td>${Math.round(u.tdx/AC).toLocaleString()}</td><td>${(100*u.tdx/tT).toFixed(1)}</td><td>${Math.round(u.ext/AC).toLocaleString()}</td><td>${(100*u.ext/tE).toFixed(1)}</td></tr>`).join('')+
+    rows.map(u=>`<tr><td><span class="sw" data-k="${esc(u.key)}" style="background:${fillOf(u)}"></span><b>${esc(u.code)}</b></td><td><details><summary>${esc(u.name||u.sym)}</summary><p>${esc(u.desc||'No description in the WGS data.')}</p></details></td><td>${esc(u.age)}</td><td>${esc(u.quad)} (${esc(u.pub)})</td><td>${Math.round(u.basin/AC).toLocaleString()}</td><td>${(100*u.basin/tB).toFixed(1)}</td><td>${Math.round(u.tdx/AC).toLocaleString()}</td><td>${(100*u.tdx/tT).toFixed(1)}</td><td>${Math.round(u.ext/AC).toLocaleString()}</td><td>${(100*u.ext/tE).toFixed(1)}</td></tr>`).join('')+
     `<tr><td><b>Total</b></td><td></td><td></td><td></td><td><b>${Math.round(tB/AC).toLocaleString()}</b></td><td>100</td><td><b>${Math.round(tT/AC).toLocaleString()}</b></td><td>100</td><td><b>${Math.round(tE/AC).toLocaleString()}</b></td><td>100</td></tr></tbody>`;
   const seen=new Set();$('srcs').innerHTML=G.sources.filter(s=>!seen.has(s.pub)&&seen.add(s.pub)).map(s=>`<li>${esc(s.citation)} <a href="${esc(s.link)}">${esc(s.link)}</a></li>`).join('');
   status(`Loaded ${feats.length} geologic unit polygons and ${faults.length} fault segments from the Washington Geological Survey 1:24,000 map.`);
 }
+$('pal').addEventListener('change',()=>{if(!geoL)return;geoL.setStyle(f=>({fillColor:fillOf(window.__U[f.properties.key])}));document.querySelectorAll('#units .sw[data-k]').forEach(e=>e.style.background=fillOf(window.__U[e.dataset.k]))});
 $('op').addEventListener('input',()=>geoL&&geoL.setStyle({fillOpacity:$('op').value/100}));
 $('labs').addEventListener('change',()=>$('labs').checked?labL.addTo(map):labL.remove());
 run().catch(e=>status((e.message||String(e))+(e instanceof TypeError?' Check your internet connection.':''),true));
