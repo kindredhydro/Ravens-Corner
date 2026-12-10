@@ -137,8 +137,8 @@ async function run(){
   if(faults.length){const fl=L.geoJSON({type:'FeatureCollection',features:faults},{pane:'geo',style:f=>({color:'#b00020',weight:2.5,dashArray:/concealed/.test(f.properties.desc)?'2 5':/inferred|questionable/.test(f.properties.desc)?'8 5':null}),
     onEachFeature:(f,l)=>l.bindTooltip(esc(f.properties.desc)+` (${esc(f.properties.pub)})`,{sticky:true,className:'lbl'})}).addTo(map);ctl.addOverlay(fl,'Faults')}
   const rows=Object.values(U).sort((a,b)=>b.basin-a.basin||b.ext-a.ext),tE=rows.reduce((s,u)=>s+u.ext,0),tB=rows.reduce((s,u)=>s+u.basin,0);
-  const C={};rows.forEach(u=>{C[u.sym]=(C[u.sym]||0)+u.basin});
-  $('figs').innerHTML=Object.entries(C).sort((a,b)=>b[1]-a[1]).filter(([k,v])=>v/tB>=.01).map(([k,v])=>`<div><b>${(100*v/tB).toFixed(0)}%</b><span>${esc(k)} in the basin</span></div>`).join('')+
+  const C={};rows.forEach(u=>{const k=`${u.code}: ${u.name||u.sym}`;C[k]=(C[k]||0)+u.basin});
+  $('figs').innerHTML=Object.entries(C).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`<div><b>${(100*v/tB).toFixed(0)}%</b><span>${esc(k)} in the basin</span></div>`).join('')+
     `<div><b>${(tB/AC/640).toFixed(1)} sq mi</b><span>Basin area mapped (${basinSrc} outline)</span></div>`;
   $('units').innerHTML='<thead><tr><th>Unit</th><th>Description</th><th>Age</th><th>Map</th><th>Basin (acres)</th><th>Basin (%)</th><th>Lidar extent (acres)</th><th>Lidar extent (%)</th></tr></thead><tbody>'+
     rows.map(u=>`<tr><td><span class="sw" style="background:${rgba(u.color)}"></span><b>${esc(u.code)}</b></td><td><details><summary>${esc(u.name||u.sym)}</summary><p>${esc(u.desc||'No description in the WGS data.')}</p></details></td><td>${esc(u.age)}</td><td>${esc(u.quad)} (${esc(u.pub)})</td><td>${Math.round(u.basin/AC).toLocaleString()}</td><td>${(100*u.basin/tB).toFixed(1)}</td><td>${Math.round(u.ext/AC).toLocaleString()}</td><td>${(100*u.ext/tE).toFixed(1)}</td></tr>`).join('')+
