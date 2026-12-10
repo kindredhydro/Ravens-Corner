@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ravens Corner</title>
+<meta name="claude:search" content="A page that estimates groundwater recharge at the Ravens Corner site for each water year from four-gauge average rainfall and published USGS recharge relations, and plots annual Rock Creek runoff against annual recharge with the correlation coefficient.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a field hydrologist's working tool, plain and exact.
+IDEA: the recharge estimate laid out like a short technical memo, with the data behind it live.
+PICTURE: annual runoff against annual recharge, one point per water year, with the fitted line and r.
+COLOUR and TYPE: same as the other pages. Inter Tight + Inter.
+LAYOUT: header, summary figures, memo text, scatter, water-year table, methods, references.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1715);--ink:light-dark(#14201d,#e7efec);--mute:light-dark(#5a6966,#9db0ab);--line:light-dark(#dfe6e4,#26332f);--hd:#00463c;--hdink:#ffffff;--lime:#e6f5c8;--bad:#ff6f59;--panel:light-dark(#f4f7f6,#16211e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--hd);color:var(--hdink)}
+nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:14px;font-size:14px}
+nav a{color:var(--lime)}nav a[aria-current]{color:#fff;font-weight:600;text-decoration:none}
+h1{font:700 clamp(28px,4vw,44px)/1.05 "Inter Tight",Inter,sans-serif;margin:0 0 6px;text-wrap:balance}
+h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
+.sub{color:var(--lime);margin:0;max-width:75ch}
+.sub a{color:var(--lime)}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px 16px;margin-top:22px;align-items:end}
+label{display:block;font-size:13px;color:var(--lime);margin-bottom:4px}
+input,select,button{font:inherit;font-size:16px;min-height:44px;border-radius:6px;border:1px solid #2f6b61;padding:8px 10px;width:100%;background:#fff;color:#14201d}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+button{cursor:pointer;font-weight:600}
+.go{background:var(--lime);border-color:var(--lime);color:#00463c}
+.go:disabled{opacity:.6;cursor:progress}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.presets button{width:auto;min-height:36px;padding:4px 12px;background:transparent;color:var(--hdink);border-color:#4f8a80;font-weight:500;font-size:14px}
+.chk{display:flex;gap:8px;align-items:center;color:var(--lime);font-size:14px;margin-top:12px}
+.chk input{width:auto;min-height:auto}
+#status{margin-top:14px;min-height:1.5em;color:var(--lime);font-size:15px}
+#status.err{color:#ffb4a8}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.figs div{padding:14px 16px;border-inline-end:1px solid var(--line)}
+.figs div:last-child{border:0}
+.figs b{display:block;font:700 clamp(22px,3vw,30px)/1.1 "Inter Tight",sans-serif;white-space:nowrap}
+.figs i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-inline-end:6px;vertical-align:-1px}
+.figs span{font-size:13px;color:var(--mute);display:block}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}
+.tools button{width:auto;min-height:40px;font-size:15px;background:var(--panel);color:var(--ink);border-color:var(--line)}
+.tools label{color:var(--ink);display:flex;gap:6px;align-items:center;margin:0;font-size:15px}
+.tools input{width:auto;min-height:auto}
+#chart{width:100%;height:clamp(420px,62vh,620px)}
+.memo{max-width:85ch}.memo p,.memo li{margin:0 0 10px}
+.refs li{margin-bottom:8px;font-size:14px}
+select{width:auto}
+.tools select{min-height:40px;font-size:15px;background:var(--panel);color:var(--ink);border-color:var(--line)}
+.avgc{width:100%;height:clamp(320px,45vh,460px)}h3{font:600 17px/1.3 Inter,sans-serif;margin:18px 0 4px}
+.empty{display:grid;place-items:center;height:100%;color:var(--mute);background:var(--panel);border-radius:8px;text-align:center;padding:20px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:600;color:var(--mute);position:sticky;top:0;background:var(--bg)}
+th:first-child,td:first-child{text-align:left}
+td small{color:var(--mute)}
+.scroll{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:8px}
+.note{font-size:13px;color:var(--mute);max-width:85ch}
+</style>
+
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <nav><a href="./">Map</a><a href="flow.html">Rock Creek Flow and Rainfall</a><a href="annual.html">Annual and Monthly Flow Summary</a><a href="rain.html">Rainfall</a><a href="highflow.html">Rainfall and Flow Analysis</a><a href="recharge.html" aria-current="page">Groundwater Recharge</a></nav>
+  <h1>Groundwater Recharge</h1>
+  <p class="sub">Estimated recharge from rainfall at the Ravens Corner site for each water year, using the average of the four rain gauges and published USGS precipitation-to-recharge relations for the Puget Sound Lowland. Annual runoff is Rock Creek flow at the USGS gauge (12118400) spread over its 11.2 sq mi drainage area. Rainfall and flow are downloaded live each time the page opens.</p>
+  <div id="status" role="status" aria-live="polite"></div>
+</div></header>
+
+<main>
+<section class="band"><div class="wrap">
+  <h2>Summary</h2>
+  <div class="figs" id="figs"></div>
+  <div class="memo" style="margin-top:18px">
+    <p>The site sits on Vashon recessional outwash (sands and gravels under 2 to 7 ft of silty sand, from the site test pits), under forest. At the basin's median rainfall, forested outwash recharges about <b id="m-ow">31</b> in/yr (63% of rainfall; 49 to 69% across the three methods), and forested till about <b id="m-ti">18</b> in/yr (36%; 30 to 44%). Smaller till catchments in Pierce County have measured as little as 4 to 17%.</p>
+    <p>Two checks bound the estimate. Median rainfall less 20 to 25 in of forest evapotranspiration (Turney and others, 1995) leaves about 24 to 29 in, so the central outwash value is near the top of what the water balance allows and the low method may fit this basin better. Rock Creek's median annual runoff, <b id="m-q">17</b> in, is consistent with a mix of outwash and till recharge, less underflow that leaves the basin without passing the gauge.</p>
+    <p>The values are regional relations applied to site rainfall, not site measurements. Before WY2023 only the USGS gauge has rainfall data, and in WY2026, the one year all four gauges reported, their average was about 10% above the USGS gauge alone, so earlier years may read low.</p>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Annual runoff against annual recharge</h2>
+  <div class="tools">
+    <label for="meth">Recharge method</label>
+    <select id="meth"></select>
+    <label><input type="checkbox" id="lag"> Plot runoff against the previous water year's recharge</label>
+    <button type="button" id="csv" disabled>Download CSV</button>
+  </div>
+  <div class="figs" id="cfigs"></div>
+  <div id="chart"><div class="empty">Downloading rainfall and flow…</div></div>
+  <p class="note">One point per water year (Oct 1 to Sep 30) that the Rainfall page counts in its annual median: water years missing 10 or more days from November to March, or 30 or more days in all, are left out. The line is the least-squares fit. r is the Pearson correlation coefficient and p its two-sided significance. Because every method computes recharge as a straight-line function of rainfall, r is the same for every method (it equals the correlation between runoff and rainfall); only the slope and intercept change.</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Water-year table</h2>
+  <p class="note">Rainfall is the average of the gauges that reported each day (USGS Flow and Rain Gauge, Ravensdale Weather, Maple Valley Rain Gauge, Black Diamond Rain Gauge), as on the Rainfall page. Recharge is shown only for water years used in the analysis.</p>
+  <div class="scroll"><table id="tab"></table></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap memo">
+  <h2>Methods</h2>
+  <div class="scroll" style="max-height:none"><table id="mt"></table></div>
+  <ul style="margin-top:14px">
+    <li><b>Low:</b> Bidlake and Payne (2001), Table 4, recharge equations for forest on outwash and for till, from a daily water-balance model on the Kitsap Peninsula.</li>
+    <li><b>Central:</b> Vaccaro and others (1997), mean recharge across the Puget Sound Lowland: about 63% of rainfall on coarse-grained (outwash) deposits and 36% on fine-grained (till) deposits.</li>
+    <li><b>High:</b> Turney and others (1995), east King County: 69% (outwash) and 44% (till) of rainfall at 60 in and above. The share falls at lower rainfall, so these are upper bounds here.</li>
+    <li><b>Runoff:</b> sum of daily mean flow at USGS 12118400 for the water year, converted to inches over 11.2 sq mi. Rock Creek is groundwater-fed, so runoff is mostly discharged recharge, but it also includes storm runoff, misses underflow and pumping, and storage carries over between years.</li>
+  </ul>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap memo">
+  <h2>References</h2>
+  <ol class="refs">
+    <li>Bauer, H.H., and Mastin, M.C., 1997, Recharge from precipitation in three small glacial-till-mantled catchments in the Puget Sound Lowland, Washington: U.S. Geological Survey Water-Resources Investigations Report 96-4219, 119 p. <a href="https://doi.org/10.3133/wri964219">doi.org/10.3133/wri964219</a></li>
+    <li>Bidlake, W.R., and Payne, K.L., 2001, Estimating recharge to ground water from precipitation at Naval Submarine Base Bangor and vicinity, Kitsap County, Washington: U.S. Geological Survey Water-Resources Investigations Report 01-4110, 33 p. <a href="https://doi.org/10.3133/wri014110">doi.org/10.3133/wri014110</a></li>
+    <li>Mullineaux, D.R., 1965, Geologic map of the Black Diamond quadrangle, King County, Washington: U.S. Geological Survey Geologic Quadrangle Map GQ-407, scale 1:24,000. <a href="https://doi.org/10.3133/gq407">doi.org/10.3133/gq407</a></li>
+    <li>Turney, G.L., Kahle, S.C., and Dion, N.P., 1995, Geohydrology and ground-water quality of east King County, Washington: U.S. Geological Survey Water-Resources Investigations Report 94-4082, 123 p. <a href="https://doi.org/10.3133/wri944082">doi.org/10.3133/wri944082</a></li>
+    <li>Vaccaro, J.J., Woodward, D.G., Gannett, M.W., Jones, M.A., Collins, C.A., Caldwell, R.R., and Hansen, A.J., 1997, Summary of the Puget-Willamette Lowland regional aquifer-system analysis, Washington, Oregon, and British Columbia: U.S. Geological Survey Open-File Report 96-353, 49 p. <a href="https://doi.org/10.3133/ofr96353">doi.org/10.3133/ofr96353</a></li>
+    <li>Vaccaro, J.J., Hansen, A.J., Jr., and Jones, M.A., 1998, Hydrogeologic framework of the Puget Sound aquifer system, Washington and British Columbia: U.S. Geological Survey Professional Paper 1424-D, 77 p. <a href="https://doi.org/10.3133/pp1424D">doi.org/10.3133/pp1424D</a></li>
+    <li>Woodward, D.G., Packard, F.A., Dion, N.P., and Sumioka, S.S., 1995, Occurrence and quality of ground water in southwestern King County, Washington: U.S. Geological Survey Water-Resources Investigations Report 92-4098, 69 p. <a href="https://doi.org/10.3133/wri924098">doi.org/10.3133/wri924098</a></li>
+    <li>Rainfall and flow: USGS Water Data API (<a href="https://api.waterdata.usgs.gov/">api.waterdata.usgs.gov</a>), site 12118400; King County Hydrologic Information Center, <a href="https://green2.kingcounty.gov/hydrology/GaugeSite.aspx?G_ID=2279">Ravensdale weather station RAV_WS</a>; CoCoRaHS stations <a href="https://dex.cocorahs.org/stations/WA-KG-298">WA-KG-298</a> and <a href="https://dex.cocorahs.org/stations/WA-KG-328">WA-KG-328</a>.</li>
+  </ol>
+</div></section>
+</main>
+
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+{
+const API='https://api.waterdata.usgs.gov/ogcapi/v1/collections/';
+const SITE='12118400',AREA=11.2,START='2003-10-01',COCOS=['WA-KG-298','WA-KG-328'];
+const COCO='https://data.cocorahs.org/export/exportreports.aspx?dtf=1&Format=CSV&ReportDateType=reportdate&TimesInGMT=False';
+const M=[
+  {id:'ow-lo',name:'Outwash, low (Bidlake and Payne)',a:0.633,b:-6.96},
+  {id:'ow-c',name:'Outwash, central (Vaccaro, 63%)',a:0.63,b:0},
+  {id:'ow-hi',name:'Outwash, high (Turney, 69%)',a:0.69,b:0},
+  {id:'ti-lo',name:'Till, low (Bidlake and Payne)',a:0.388,b:-4.27},
+  {id:'ti-c',name:'Till, central (Vaccaro, 36%)',a:0.36,b:0},
+  {id:'ti-hi',name:'Till, high (Turney, 44%)',a:0.44,b:0}];
+const $=id=>document.getElementById(id);
+const fmt=(v,d=1)=>v==null||isNaN(v)?'':Number(v).toFixed(d);
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const addDays=(s,n)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const mdy=s=>`${+s.slice(5,7)}/${+s.slice(8,10)}/${s.slice(0,4)}`;
+const wyOf=d=>{const y=+d.slice(0,4);return +d.slice(5,7)>=10?y+1:y};
+const wyLen=w=>((Date.UTC(w,8,30)-Date.UTC(w-1,9,1))/864e5)+1;
+const wetLen=w=>30+31+31+(w%4===0&&(w%100!==0||w%400===0)?29:28)+31;
+const med=a=>{const b=a.slice().sort((x,y)=>x-y),h=b.length>>1;return b.length?(b.length%2?b[h]:(b[h-1]+b[h])/2):null};
+const IN=86400*12/(AREA*27878400); // cfs-days to inches over the basin
+function status(msg,err){$('status').textContent=msg;$('status').className=err?'err':''}
+M.forEach(m=>$('meth').insertAdjacentHTML('beforeend',`<option value="${m.id}">${m.name}</option>`));
+$('mt').innerHTML='<thead><tr><th>Method</th><th>Recharge R (in), from water-year rainfall P (in)</th></tr></thead><tbody>'+
+  M.map(m=>`<tr><td>${m.name}</td><td>R = ${m.a}P${m.b?` − ${Math.abs(m.b)}`:''}</td></tr>`).join('')+'</tbody>';
+
+async function pages(url){let out=[];while(url){const r=await fetch(url);if(!r.ok)throw new Error(r.status===429?'USGS rate limit reached; wait a while and reload.':`USGS returned ${r.status}.`);
+  const j=await r.json();out=out.concat(j.features||[]);const n=(j.links||[]).find(l=>l.rel==='next');url=n?n.href:null}return out}
+async function usgsDaily(p,st,s,e){const f=await pages(`${API}daily/items?monitoring_location_id=USGS-${SITE}&parameter_code=${p}&statistic_id=${st}&time=${s}/${e}&skipGeometry=true&properties=time,value&limit=50000&f=json`);
+  const d=new Map();f.forEach(x=>{const q=x.properties;if(q.value!=null&&q.value!==''&&!isNaN(+q.value))d.set(q.time.slice(0,10),+q.value)});return d}
+async function kcRav(s,e){const r=await fetch('data/rav_ws_daily.csv',{cache:'no-cache'});if(!r.ok)throw new Error('Ravensdale Weather data is not available right now.');
+  const d=new Map();(await r.text()).trim().split(/\r?\n/).slice(1).forEach(l=>{const [day,v]=l.split(',');if(day>=s&&day<=e&&v!==''&&!isNaN(+v))d.set(day,+v)});return d}
+function csvRows(t){const L=t.trim().split(/\r?\n/);const h=L.shift().split(',').map(x=>x.trim());return L.filter(Boolean).map(l=>{const c=l.split(',').map(x=>x.trim());return Object.fromEntries(h.map((k,i)=>[k,c[i]]))})}
+const amt=v=>v==='T'?0:(v===''||v==null||v==='NA'||isNaN(+v)?null:+v);
+// same as the Rainfall page: daily reports only, each morning reading assigned to the previous day
+async function coco(st,s,e){const r=await fetch(COCO+'&ReportType=Daily'+`&Station=${encodeURIComponent(st)}&StartDate=${mdy(s)}&EndDate=${mdy(addDays(e,1))}`);
+  if(!r.ok)throw new Error(`CoCoRaHS returned ${r.status}.`);const d=new Map();
+  csvRows(await r.text()).forEach(x=>{if(x.StationNumber!==st)return;const a=amt(x.TotalPrecipAmt);if(a==null)return;const day=addDays(x.ObservationDate,-1);if(day>=s&&day<=e)d.set(day,(d.get(day)||0)+a)});return d}
+
+let Y=[],used=[];
+async function run(){
+  const e=ymd(new Date()),s=START;status('Downloading rainfall from four gauges and Rock Creek flow…');
+  const names=['USGS Flow and Rain Gauge','Ravensdale Weather','Maple Valley Rain Gauge','Black Diamond Rain Gauge'];
+  const [flowR,...rainR]=await Promise.allSettled([usgsDaily('00060','00003',s,e),usgsDaily('00045','00006',s,e),kcRav(s,e),...COCOS.map(c=>coco(c,s,e))]);
+  if(flowR.status==='rejected')throw flowR.reason;
+  const G=rainR.map((r,i)=>r.status==='fulfilled'?{name:names[i],d:r.value}:null).filter(Boolean);
+  const failed=rainR.map((r,i)=>r.status==='rejected'?names[i]:null).filter(Boolean);
+  if(!G.length)throw new Error('No rainfall could be downloaded.');
+  const flow=flowR.value,W=new Map();
+  for(let d=s;d<=e;d=addDays(d,1)){
+    const w=wyOf(d),o=W.get(w)||W.set(w,{wy:w,p:0,n:0,in:0,wet:0,q:0,qn:0,g:new Set()}).get(w);o.in++;
+    let t=0,n=0;G.forEach(x=>{if(x.d.has(d)){t+=x.d.get(d);n++;o.g.add(x.name)}});
+    if(n){o.p+=t/n;o.n++;if([11,12,1,2,3].includes(+d.slice(5,7)))o.wet++}
+    if(flow.has(d)){o.q+=flow.get(d);o.qn++}
+  }
+  Y=[...W.values()].map(o=>{const done=`${o.wy}-09-30`<=e,miss=wetLen(o.wy)-o.wet;
+    return {...o,miss,done,qin:o.q*IN,qfull:o.qn>=wyLen(o.wy)-5,use:done&&miss<10&&wyLen(o.wy)-o.n<30&&o.qn>=wyLen(o.wy)-5}});
+  used=Y.filter(o=>o.use);
+  status(`Loaded ${G.map(x=>`${x.name}: ${x.d.size} days`).join(' · ')} · Rock Creek flow: ${flow.size} days${failed.length?' · Not available: '+failed.join(', '):''}`,failed.length>0);
+  draw();$('csv').disabled=false;
+}
+const rech=(m,p)=>m.a*p+m.b;
+
+// Student t two-sided p-value via the regularized incomplete beta function
+function betacf(a,b,x){let qab=a+b,qap=a+1,qam=a-1,c=1,d=1-qab*x/qap;if(Math.abs(d)<1e-30)d=1e-30;d=1/d;let h=d;
+  for(let m=1;m<=200;m++){const m2=2*m;let aa=m*(b-m)*x/((qam+m2)*(a+m2));d=1+aa*d;if(Math.abs(d)<1e-30)d=1e-30;c=1+aa/c;if(Math.abs(c)<1e-30)c=1e-30;d=1/d;h*=d*c;
+    aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));d=1+aa*d;if(Math.abs(d)<1e-30)d=1e-30;c=1+aa/c;if(Math.abs(c)<1e-30)c=1e-30;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<3e-12)break}return h}
+function lgam(x){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,.1208650973866179e-2,-.5395239384953e-5];let y=x,t=x+5.5;t-=(x+.5)*Math.log(t);let s=1.000000000190015;for(const k of c)s+=k/++y;return -t+Math.log(2.5066282746310005*s/x)}
+function ibeta(a,b,x){if(x<=0)return 0;if(x>=1)return 1;const bt=Math.exp(lgam(a+b)-lgam(a)-lgam(b)+a*Math.log(x)+b*Math.log(1-x));return x<(a+1)/(a+b+2)?bt*betacf(a,b,x)/a:1-bt*betacf(b,a,1-x)/b}
+function stats(x,y){const n=x.length;if(n<3)return null;const mx=x.reduce((a,b)=>a+b)/n,my=y.reduce((a,b)=>a+b)/n;let sxy=0,sxx=0,syy=0;
+  for(let i=0;i<n;i++){sxy+=(x[i]-mx)*(y[i]-my);sxx+=(x[i]-mx)**2;syy+=(y[i]-my)**2}
+  const r=sxy/Math.sqrt(sxx*syy),slope=sxy/sxx,icpt=my-slope*mx,df=n-2,t=r*Math.sqrt(df/Math.max(1e-12,1-r*r)),p=ibeta(df/2,.5,df/(df+t*t));
+  return {n,r,r2:r*r,slope,icpt,p}}
+
+function pairs(){const m=M.find(x=>x.id===$('meth').value),lag=$('lag').checked,P=[];
+  used.forEach(o=>{if(lag){const prev=used.find(z=>z.wy===o.wy-1);if(prev)P.push({wy:o.wy,x:rech(m,prev.p),y:o.qin,xw:o.wy-1})}else P.push({wy:o.wy,x:rech(m,o.p),y:o.qin,xw:o.wy})});return {m,lag,P}}
+function draw(){
+  const ow=M[1],ti=M[4],mp=med(used.map(o=>o.p)),mq=med(used.map(o=>o.qin));
+  const sR=stats(used.map(o=>o.p),used.map(o=>o.qin));
+  $('m-ow').textContent=fmt(rech(ow,mp),0);$('m-ti').textContent=fmt(rech(ti,mp),0);$('m-q').textContent=fmt(mq,0);
+  $('figs').innerHTML=`<div><b>${fmt(mp,1)} in</b><span>Median water-year rainfall</span><span>${used.length} water years, average of the gauges</span></div>`+
+    `<div><b>${fmt(rech(ow,mp),0)} in/yr</b><span>Forested outwash recharge (central)</span><span>${fmt(rech(M[0],mp),0)} to ${fmt(rech(M[2],mp),0)} in/yr across methods</span></div>`+
+    `<div><b>${fmt(rech(ti,mp),0)} in/yr</b><span>Forested till recharge (central)</span><span>${fmt(rech(M[3],mp),0)} to ${fmt(rech(M[5],mp),0)} in/yr across methods</span></div>`+
+    `<div><b>${fmt(mq,1)} in</b><span>Median Rock Creek runoff</span><span>${fmt(100*mq/mp,0)}% of median rainfall</span></div>`+
+    (sR?`<div><b>r = ${fmt(sR.r,2)}</b><span>Runoff against recharge, same year</span><span>R² = ${fmt(sR.r2,2)}, p = ${sR.p<0.001?'<0.001':fmt(sR.p,3)}, n = ${sR.n}</span></div>`:'');
+  scatter();table();
+}
+function scatter(){
+  const {m,lag,P}=pairs(),st=stats(P.map(p=>p.x),P.map(p=>p.y));
+  $('cfigs').innerHTML=st?`<div><b>r = ${fmt(st.r,2)}</b><span>Pearson correlation</span></div><div><b>R² = ${fmt(st.r2,2)}</b><span>Share of runoff variance explained</span></div>`+
+    `<div><b>p = ${st.p<0.001?'<0.001':fmt(st.p,3)}</b><span>Two-sided, n = ${st.n} water years</span></div><div><b>${fmt(st.slope,2)}</b><span>Runoff = ${fmt(st.slope,2)} × recharge ${st.icpt<0?'−':'+'} ${fmt(Math.abs(st.icpt),1)} in</span></div>`:'<div><b>n/a</b><span>Too few water years</span></div>';
+  if(!window.Plotly){$('chart').innerHTML='<div class="empty">The chart library could not load. The table still works.</div>';return}
+  const ink=getComputedStyle(document.body).color,line=getComputedStyle($('figs')).borderTopColor,ax={gridcolor:line,zerolinecolor:line,color:ink};
+  const xs=P.map(p=>p.x),x0=Math.min(...xs),x1=Math.max(...xs);
+  const tr=[{x:xs,y:P.map(p=>p.y),text:P.map(p=>'WY'+p.wy),type:'scatter',mode:'markers+text',textposition:'top center',textfont:{size:11,color:ink},
+    marker:{size:10,color:'#2f6fd6',line:{color:'#fff',width:1}},customdata:P.map(p=>p.xw),
+    hovertemplate:`%{text}<br>Recharge${lag?' (WY%{customdata})':''}: %{x:.1f} in<br>Runoff: %{y:.1f} in<extra></extra>`}];
+  if(st)tr.push({x:[x0,x1],y:[st.slope*x0+st.icpt,st.slope*x1+st.icpt],type:'scatter',mode:'lines',line:{color:ink,width:2,dash:'dash'},hoverinfo:'skip'});
+  const ch=$('chart');if(!ch.data)ch.innerHTML='';
+  Plotly.react(ch,tr,{margin:{l:64,r:20,t:30,b:60},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,sans-serif',color:ink,size:13},showlegend:false,
+    xaxis:{...ax,title:{text:`${lag?"Previous water year's ":'Annual '}recharge, ${m.name} (in)`}},yaxis:{...ax,title:{text:'Annual runoff, Rock Creek at USGS 12118400 (in)'},rangemode:'tozero'},
+    annotations:st?[{xref:'paper',yref:'paper',x:0,y:1.02,xanchor:'left',yanchor:'bottom',showarrow:false,font:{color:ink,size:13},
+      text:`r = ${fmt(st.r,2)}, R² = ${fmt(st.r2,2)}, p ${st.p<0.001?'< 0.001':'= '+fmt(st.p,3)}, n = ${st.n}`}]:[]},
+    {responsive:true,displaylogo:false,toImageButtonOptions:{filename:'runoff-vs-recharge'}});
+}
+function table(){
+  $('tab').innerHTML='<thead><tr><th>Water year</th><th>Rain (in)</th><th>Rain days</th><th>Nov–Mar days missing</th><th>Used</th>'+M.map(m=>`<th>${m.name.replace(/ \(.*/,'')} (in)</th>`).join('')+'<th>Runoff (in)</th><th>Runoff % of rain</th><th>Gauges</th></tr></thead><tbody>'+
+    Y.slice().reverse().map(o=>`<tr><td>WY${o.wy}${o.done?'':' (partial)'}</td><td>${fmt(o.p,2)}</td><td>${o.n}</td><td>${o.miss}</td><td>${o.use?'Yes':'No'}</td>`+
+      M.map(m=>`<td>${o.use?fmt(rech(m,o.p)):''}</td>`).join('')+`<td>${o.qfull||!o.done?fmt(o.qin):fmt(o.qin)+' <small>(gaps)</small>'}</td><td>${o.use?fmt(100*o.qin/o.p,0)+'%':''}</td><td><small>${[...o.g].join(', ')}</small></td></tr>`).join('')+
+    `<tr><td><b>Median, ${used.length} years</b></td><td><b>${fmt(med(used.map(o=>o.p)),2)}</b></td><td colspan="3"></td>`+M.map(m=>`<td><b>${fmt(med(used.map(o=>rech(m,o.p))))}</b></td>`).join('')+
+    `<td><b>${fmt(med(used.map(o=>o.qin)))}</b></td><td colspan="2"></td></tr></tbody>`;
+}
+$('meth').value='ow-c';
+$('meth').addEventListener('change',()=>used.length&&scatter());
+$('lag').addEventListener('change',()=>used.length&&scatter());
+$('csv').addEventListener('click',()=>{
+  const head=['Water year','Rain (in)','Rain days','Nov-Mar days missing','Used',...M.map(m=>m.name+' (in)'),'Runoff (in)','Gauges'];
+  const rows=Y.map(o=>[o.wy,fmt(o.p,2),o.n,o.miss,o.use?'Yes':'No',...M.map(m=>o.use?fmt(rech(m,o.p),2):''),fmt(o.qin,2),[...o.g].join('; ')]);
+  const c=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['# Ravens Corner recharge by water year. Sources: USGS Water Data API, King County RAV_WS, CoCoRaHS. Downloaded '+new Date().toLocaleString(),head.map(c).join(','),...rows.map(r=>r.map(c).join(','))].join('\r\n')],{type:'text/csv'}));
+  a.download='ravens-corner-recharge-by-water-year.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)});
+run().catch(err=>{status((err.message||String(err))+(err instanceof TypeError?' Check your internet connection.':''),true);$('chart').innerHTML='<div class="empty">Data could not be downloaded.</div>'});
+}
+</script>
+</body>
+</html>
