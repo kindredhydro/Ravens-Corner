@@ -180,12 +180,12 @@ fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{
   document.getElementById('lidarnote').textContent=`Lidar: ${m.source}, covering the basin plus ${m.bufferMiles} mile around it. Ground elevations run from ${Math.round(m.elevMin)} to ${Math.round(m.elevMax)} ft.`;
 }).catch(()=>{});
 
-// ---- mapped lakes (USGS NHD, lake/pond and reservoir) inside the lidar extent, with water-surface elevation from the lidar DEM
+// ---- mapped lakes (King County hydrography, lake or pond) inside the lidar extent, with water-surface elevation from the lidar DEM
 function lakes(px,W,H,nw,se,crs){
   const ring=BASIN.map(p=>[p[0],p[1]]);if(ring[0][0]!==ring.at(-1)[0]||ring[0][1]!==ring.at(-1)[1])ring.push(ring[0]);
   const ext=turf.buffer(turf.polygon([ring]),1,{units:'miles',steps:16}),bb=turf.bbox(ext);
-  const url='https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/12/query?where='+encodeURIComponent('ftype IN (390,436)')+
-    `&geometry=${bb.join(',')}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=gnis_name,ftype,areasqkm&outSR=4326&f=geojson`;
+  const url='https://gismaps.kingcounty.gov/arcgis/rest/services/Hydro/KingCo_Hydrographic/MapServer/2/query?where='+encodeURIComponent("FEAT_TYPE='Lake or pond'")+
+    `&geometry=${bb.join(',')}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME,FEAT_TYPE&outSR=4326&f=geojson`;
   fetch(url).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.features)return;
     const lay=L.layerGroup(),rows=[];
     j.features.forEach(f=>{let g;try{g=turf.intersect(f,ext)}catch(e){g=null}if(!g)return;
@@ -197,11 +197,13 @@ function lakes(px,W,H,nw,se,crs){
       const v=[];for(let jj=j0;jj<=j1;jj++)for(let ii=i0;ii<=i1;ii++){const k=(jj*W+ii)*4;if(!px[k+3])continue;
         const ll=crs.unproject(L.point(nw.x+(ii+.5)/W*(se.x-nw.x),nw.y+(jj+.5)/H*(se.y-nw.y)));if(turf.booleanPointInPolygon([ll.lng,ll.lat],f))v.push((px[k]*256+px[k+1])/10)}
       if(!v.length){const c=turf.pointOnFeature(f).geometry.coordinates,pp=crs.project(L.latLng(c[1],c[0]));const ii=Math.floor((pp.x-nw.x)/(se.x-nw.x)*W),jj=Math.floor((pp.y-nw.y)/(se.y-nw.y)*H),k=(jj*W+ii)*4;if(ii>=0&&jj>=0&&ii<W&&jj<H&&px[k+3])v.push((px[k]*256+px[k+1])/10)}
-      if(!v.length)return;v.sort((x,y)=>x-y);const z=v[v.length>>1],nm=f.properties.gnis_name||f.properties.GNIS_NAME||'',ac=turf.area(f)/4046.8564224;
-      const kind=(f.properties.ftype||f.properties.FTYPE)==436?'Reservoir':'Lake or pond';
+      if(!v.length)return;v.sort((x,y)=>x-y);const z=v[v.length>>1],nm=(f.properties.NAME||'').trim(),ac=turf.area(f)/4046.8564224;
+      const kind='Lake or pond';
       const lp=L.geoJSON(f,{style:{color:'#1565c0',weight:1.5,fillColor:'#64b5f6',fillOpacity:.35}})
-        .bindPopup(`<b>${esc(nm||kind)}</b><br>Water surface about ${Math.round(z)} ft (NAVD 88)<br>${ac<10?ac.toFixed(1):Math.round(ac).toLocaleString()} acres<br><small>Outline: USGS National Hydrography Dataset. Elevation: median of ${v.length} lidar cells inside the outline (20 ft grid, USGS 3DEP 1 m lidar, King County 2021).</small>`);
+        .bindPopup(`<b>${esc(nm||kind)}</b><br>Water surface about ${Math.round(z)} ft (NAVD 88)<br>${ac<10?ac.toFixed(1):Math.round(ac).toLocaleString()} acres<br><small>Outline: King County hydrography (lakes and ponds, 2015 aerial mapping). Elevation: median of ${v.length} lidar cells inside the outline (20 ft grid, USGS 3DEP 1 m lidar, King County 2021).</small>`);
+      lp.bindTooltip(`${nm?esc(nm)+': ':''}${Math.round(z)} ft`,{sticky:true,className:'lbl'});
       const c=turf.pointOnFeature(f).geometry.coordinates;
+      if(ac<1){lay.addLayer(lp);rows.push(nm);return}   // ponds under 1 acre: elevation on hover and click only
       const lab=L.marker([c[1],c[0]],{interactive:false,keyboard:false,icon:L.divIcon({className:'lakelab',html:`<span>${nm?esc(nm)+'<br>':''}${Math.round(z)} ft</span>`,iconSize:[0,0]})});
       lay.addLayer(lp);lay.addLayer(lab);rows.push(nm)});
     if(!rows.length)return;lay.addTo(map);ctl.addOverlay(lay,'Lakes with lidar water-surface elevation (ft)');
