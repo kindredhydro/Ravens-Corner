@@ -22,6 +22,7 @@ window.RainFill=(()=>{
     const out=new Map();
     for(let d=s;d<=e;d=addDays(d,1)){const st=STATIONS.find(x=>by[x.id]&&by[x.id].has(d));
       if(st){const raw=by[st.id].get(d);out.set(d,{v:+(raw*st.scale).toFixed(3),raw,src:st.short})}}
+    out.raw=by; // reported values by station id, before scaling
     return out;
   }
   const NOTE='Days when none of the gauges reported are filled from the NOAA Landsburg gauge (2.5 mi away), or Auburn 8.2 SE (CoCoRaHS WA-KG-70) or Palmer 3 ESE when Landsburg has no reading, scaled to the USGS Flow and Rain Gauge by the ratio of their totals from WY2004 to WY2016 (Landsburg × 0.79).';
