@@ -73,6 +73,8 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
 </div></header>
 <main>
 <section class="band"><div class="wrap">
+  <div class="seg" role="group" aria-label="Flow basis"><button type="button" id="rec" aria-pressed="true">Flow as recorded at the gauge</button><button type="button" id="nat" aria-pressed="false">Recorded + Clark Springs diversion</button></div>
+  <p class="note" id="csnote">Flows as recorded at the USGS gauge, which is just below the City of Kent's Clark Springs withdrawal. Choose <em>Recorded + Clark Springs diversion</em> to add the water Kent takes back onto every chart and table on this page.</p>
   <div class="figs" id="figs"></div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
@@ -105,6 +107,7 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
 </main>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <script src="rainfill.js?v=3"></script>
+<script src="clarkdiv.js?v=1"></script>
 <script>
 {
 const API='https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily/items';
@@ -120,10 +123,21 @@ const axisDate=s=>{const m=+s.slice(5,7);return (m>=10?'1999':'2000')+s.slice(4,
 const MON=['Oct','Nov','Dec','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep'];
 const median=a=>{const b=a.filter(v=>v!=null&&!isNaN(v)).sort((x,y)=>x-y);if(!b.length)return null;const h=b.length>>1;return b.length%2?b[h]:(b[h-1]+b[h])/2};
 async function getAll(url){let out=[],next=url;while(next){const r=await fetch(next);if(!r.ok)throw new Error('USGS returned '+r.status);const j=await r.json();out=out.concat(j.features||[]);const n=(j.links||[]).find(l=>l.rel==='next');next=n?n.href:null}return out}
-let rows=[],years=[],log=false;
+let rows=[],years=[],log=false,addCS=false;
+// Clark Springs: each water year's diversion (see the Clark Springs page) split equally over its 12 months, added as a constant cfs for the month
+const csq=t=>addCS&&window.ClarkDiv?ClarkDiv.monthCfs(+t.slice(0,4),+t.slice(5,7)):0;
+function agg(){
+  rows.forEach(r=>r.q=r.q0+csq(r.t));
+  const g=new Map();rows.forEach(r=>(g.get(r.wy)||g.set(r.wy,[]).get(r.wy)).push(r));
+  years=[...g].map(([wy,r])=>{const n=((Date.UTC(wy,8,30)-Date.UTC(wy-1,9,1))/864e5)+1;const s=r.reduce((a,b)=>a+b.q,0);
+    return{wy,days:r.length,complete:r.length>=n-5,mean:s/r.length,vol:s*1.98347,max:Math.max(...r.map(x=>x.q)),min:Math.min(...r.map(x=>x.q)),prov:r.filter(x=>x.prov).length,div:addCS&&window.ClarkDiv?r.reduce((a,b)=>a+csq(b.t),0)*1.98347:0}});
+}
+function setCS(on){addCS=on;$('rec').setAttribute('aria-pressed',String(!on));$('nat').setAttribute('aria-pressed',String(on));
+  $('csnote').innerHTML=on?"Every chart and table below shows <b>recorded flow plus the Clark Springs diversion</b>: each water year's diversion from the <a href=\"clark.html\">Clark Springs page</a> (known for WY2012 to WY2016, estimated otherwise) split equally over its 12 months and added to each day's flow. About 180 acre-ft a year is added before WY1966 and about 3,500 to 4,500 acre-ft a year after.":"Flows as recorded at the USGS gauge, which is just below the City of Kent's Clark Springs withdrawal. Choose <em>Recorded + Clark Springs diversion</em> to add the water Kent takes back onto every chart and table on this page.";
+  if(!rows.length)return;agg();draw();bars();monthly();plotRain()}
 const cfg={responsive:true,displaylogo:false};
 const layout=(y,extra)=>Object.assign({margin:{l:64,r:16,t:10,b:44},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,system-ui,sans-serif',color:ink,size:13},
-  legend:{orientation:'h',y:-0.14,font:{color:ink}},hovermode:'closest',yaxis:Object.assign({gridcolor:grid,zeroline:false,tickfont:{color:mute},title:{text:y,font:{color:mute}}},extra||{})});
+  legend:{orientation:'h',y:-0.14,font:{color:ink}},hovermode:'closest',yaxis:Object.assign({gridcolor:grid,zeroline:false,tickfont:{color:mute},title:{text:addCS?y+', incl. Clark Springs':y,font:{color:mute}}},extra||{})});
 const comp=()=>years.filter(w=>w.complete);
 function draw(){
   const seen={};
@@ -149,9 +163,9 @@ function bars(){
   $('figs').innerHTML=`<div><b>${af(mv)}</b><span>Median annual flow, all ${c.length} complete water years (${med.toFixed(1)} cfs mean flow)</span></div>`+
     `<div><b>${af(vo)}</b><span>Median, WY1957 to WY1962 (${mo.toFixed(1)} cfs)</span></div><div><b>${af(vn)}</b><span>Median, WY2002 to WY${Math.max(...c.map(w=>w.wy))} (${mn.toFixed(1)} cfs)</span></div>`+
     years.filter(w=>!w.complete).map(w=>`<div><b>${af(w.vol)}</b><span>WY${w.wy} so far (${w.days} days)</span></div>`).join('');
-  $('tbl').innerHTML='<tr><th>Water year</th><th>Days</th><th>Mean flow (cfs)</th><th>Volume (acre-ft)</th><th>Peak daily (cfs)</th><th>Lowest daily (cfs)</th><th>Provisional days</th></tr>'+
-    years.map(w=>`<tr><td>WY${w.wy}${w.complete?'':' (to date)'}</td><td>${w.days}</td><td>${w.mean.toFixed(2)}</td><td>${Math.round(w.vol).toLocaleString()}</td><td>${w.max.toFixed(1)}</td><td>${w.min.toFixed(2)}</td><td>${w.prov}</td></tr>`).join('')+
-    `<tr><td><b>Median, all complete years</b></td><td></td><td><b>${med.toFixed(2)}</b></td><td><b>${Math.round(median(c.map(w=>w.vol))).toLocaleString()}</b></td><td></td><td></td><td></td></tr>`;
+  $('tbl').innerHTML='<tr><th>Water year</th><th>Days</th><th>Mean flow (cfs)</th><th>Volume (acre-ft)</th><th>Peak daily (cfs)</th><th>Lowest daily (cfs)</th><th>Provisional days</th>'+(addCS?'<th>Clark Springs added (acre-ft)</th>':'')+'</tr>'+
+    years.map(w=>`<tr><td>WY${w.wy}${w.complete?'':' (to date)'}</td><td>${w.days}</td><td>${w.mean.toFixed(2)}</td><td>${Math.round(w.vol).toLocaleString()}</td><td>${w.max.toFixed(1)}</td><td>${w.min.toFixed(2)}</td><td>${w.prov}</td>${addCS?`<td>${Math.round(w.div).toLocaleString()}</td>`:''}</tr>`).join('')+
+    `<tr><td><b>Median, all complete years</b></td><td></td><td><b>${med.toFixed(2)}</b></td><td><b>${Math.round(median(c.map(w=>w.vol))).toLocaleString()}</b></td><td></td><td></td><td></td>${addCS?'<td></td>':''}</tr>`;
 }
 function monthly(){
   // monthly mean flow for every month of each complete water year, then the median across years
@@ -184,14 +198,14 @@ async function rainChart(){
 function plotRain(){
   const el=$('rainq');if(!RY)return;
   const Y=prevW?RY.filter(o=>o.prev!=null):RY,xv=o=>prevW?o.p+PW*o.prev:o.p;
-  const xs=Y.map(xv),ys=Y.map(o=>o.vol),F=Y.map((o,i)=>o.wy>=2004?i:-1).filter(i=>i>=0),fx=F.map(i=>xs[i]),fy=F.map(i=>ys[i]),N=fx.length;
+  const xs=Y.map(xv),ys=Y.map(o=>years.find(w=>w.wy===o.wy).vol),F=Y.map((o,i)=>o.wy>=2004?i:-1).filter(i=>i>=0),fx=F.map(i=>xs[i]),fy=F.map(i=>ys[i]),N=fx.length;
   if(N<3){el.innerHTML='<div class="empty">Too few water years with rainfall.</div>';return}
   const mx=fx.reduce((a,b)=>a+b)/N,my=fy.reduce((a,b)=>a+b)/N;let sxy=0,sxx=0,syy=0;fx.forEach((x,i)=>{sxy+=(x-mx)*(fy[i]-my);sxx+=(x-mx)**2;syy+=(fy[i]-my)**2});
   const m=sxy/sxx,b=my-m*mx,r=sxy/Math.sqrt(sxx*syy),x0=Math.min(...xs)*0.95,x1=Math.max(...xs)*1.05;
   const xl=prevW?`Water-year rain + ${PW} × previous water-year rain, average of the gauges (in)`:'Water-year rainfall, average of the gauges (in)',term=prevW?`(rain + ${PW} × previous year)`:'rain';
   if(!el.data)el.innerHTML='';
   Plotly.react(el,[{x:xs,y:ys,text:Y.map(o=>'WY'+o.wy),type:'scatter',mode:'markers+text',textposition:'top center',textfont:{size:11,color:mute},
-      marker:{color:Y.map(o=>PER[per(o.wy)].col),size:10,line:{color:dark?'#191919':'#ffffff',width:1.5}},customdata:Y.map(o=>[o.mean,o.miss,o.p,o.prev==null?NaN:o.prev,o.wy<2000?` (${OLD.name} × ${OLD.scale})`:'']),
+      marker:{color:Y.map(o=>PER[per(o.wy)].col),size:10,line:{color:dark?'#191919':'#ffffff',width:1.5}},customdata:Y.map(o=>[years.find(w=>w.wy===o.wy).mean,o.miss,o.p,o.prev==null?NaN:o.prev,o.wy<2000?` (${OLD.name} × ${OLD.scale})`:'']),
       hovertemplate:'%{text}<br>Rain %{customdata[2]:.1f} in%{customdata[4]}'+(prevW?' (previous year %{customdata[3]:.1f} in)':'')+'<br>Flow %{y:,.0f} acre-ft (mean %{customdata[0]:.1f} cfs)<br>%{customdata[1]} days without rain data<extra></extra>'},
     {x:[x0,x1],y:[b+m*x0,b+m*x1],type:'scatter',mode:'lines',line:{color:ink,width:2,dash:'dash'},hoverinfo:'skip'}],
     Object.assign(layout('Water-year flow volume (acre-ft)',{rangemode:'tozero',tickformat:',.0f'}),{showlegend:false,margin:{l:64,r:16,t:34,b:54},
@@ -202,18 +216,17 @@ function plotRain(){
 }
 $('rcur').onclick=()=>{prevW=false;$('rcur').setAttribute('aria-pressed','true');$('rprev').setAttribute('aria-pressed','false');plotRain()};
 $('rprev').onclick=()=>{prevW=true;$('rprev').setAttribute('aria-pressed','true');$('rcur').setAttribute('aria-pressed','false');plotRain()};
+$('rec').onclick=()=>setCS(false);$('nat').onclick=()=>setCS(true);
 $('lin').onclick=()=>{log=false;$('lin').setAttribute('aria-pressed','true');$('log').setAttribute('aria-pressed','false');draw()};
 $('log').onclick=()=>{log=true;$('log').setAttribute('aria-pressed','true');$('lin').setAttribute('aria-pressed','false');draw()};
-$('csv').onclick=()=>{const t='date,water_year,flow_cfs,approval\n'+rows.map(r=>`${r.t},${r.wy},${r.q},${r.prov?'Provisional':'Approved'}`).join('\n');
+$('csv').onclick=()=>{const t='date,water_year,flow_cfs,approval\n'+rows.map(r=>`${r.t},${r.wy},${r.q0},${r.prov?'Provisional':'Approved'}`).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='usgs-12118400-daily-flow-wy1957-1962-and-since-wy2002.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
 (async()=>{try{
   const end=new Date().toISOString().slice(0,10);
   const fs=await Promise.all(RANGES.map(([s,e])=>getAll(`${API}?monitoring_location_id=USGS-${SITE}&parameter_code=00060&statistic_id=00003&time=${s}/${e||end}&skipGeometry=true&properties=time,value,approval_status&limit=50000&f=json`)));
   rows=fs.flat().map(x=>x.properties).filter(p=>p.value!=null).map(p=>({t:p.time.slice(0,10),q:+p.value,prov:p.approval_status!=='Approved'})).sort((a,b)=>a.t<b.t?-1:1);
-  rows.forEach(r=>r.wy=wyOf(r.t));
-  const g=new Map();rows.forEach(r=>(g.get(r.wy)||g.set(r.wy,[]).get(r.wy)).push(r));
-  years=[...g].map(([wy,r])=>{const n=((Date.UTC(wy,8,30)-Date.UTC(wy-1,9,1))/864e5)+1;const s=r.reduce((a,b)=>a+b.q,0);
-    return{wy,days:r.length,complete:r.length>=n-5,mean:s/r.length,vol:s*1.98347,max:Math.max(...r.map(x=>x.q)),min:Math.min(...r.map(x=>x.q)),prov:r.filter(x=>x.prov).length}});
+  rows.forEach(r=>{r.wy=wyOf(r.t);r.q0=r.q});
+  agg();
   $('status').textContent=`${rows.length.toLocaleString()} daily values: WY1957 to WY1962 and 2001-10-01 to ${rows[rows.length-1].t}.`;
   draw();bars();monthly();rainChart();
 }catch(e){$('status').textContent='Could not load USGS data: '+e.message;$('status').className='err'}})();

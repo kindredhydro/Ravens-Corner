@@ -112,6 +112,7 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
 </div></section>
 </main>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="clarkdiv.js?v=1"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -119,26 +120,10 @@ const dark=matchMedia('(prefers-color-scheme: dark)').matches;
 const ink=dark?'#efefef':'#191919',mute=dark?'#9c9c9c':'#666666',grid=dark?'#2a2a2a':'#e6e6e6';
 const COL={known:dark?'#338ced':'#257de0',doc:dark?'#00a888':'#0a8f72',est:dark?'#6b6b6b':'#b3b3b3'};
 document.documentElement.style.setProperty('--c1',COL.known);document.documentElement.style.setProperty('--c2',COL.doc);document.documentElement.style.setProperty('--c3',COL.est);
-const AF=3.06889,CFS=724;
-const KNOWN={2011:1375.9,2012:1340.8,2013:1297.8,2014:1347.3,2015:1188.3,2016:1146.2};
+const {AF,CFS,KNOWN,C,Y}=ClarkDiv;
 const f0=v=>Math.round(v).toLocaleString();
 const kAvg=Object.values(KNOWN).reduce((a,b)=>a+b,0)/6*AF;
 const thisYear=new Date().getFullYear();
-const C=[];for(let y=1955;y<=thisYear;y++){const Y=C;
-  if(KNOWN[y])Y.push({y,af:KNOWN[y]*AF,mg:KNOWN[y],cat:'known',lo:null,hi:null,how:'Kent Water System Plan (2019), Table 4-4'});
-  else if(y<1966)Y.push({y,af:0.25*CFS,cat:'est',lo:0,hi:0.5*CFS,how:'0 to 0.5 cfs before 1966 (NOAA Fisheries); midpoint used'});
-  else if(y<1986)Y.push({y,af:6.2*CFS,cat:'est',lo:4.9*CFS,hi:7.6*CFS,how:'Assumed equal to the 1986 to 1997 average'});
-  else if(y<=1997)Y.push({y,af:6.2*CFS,cat:'doc',lo:4.9*CFS,hi:7.6*CFS,how:'1986 to 1997 average, 6.2 cfs (range 4.9 to 7.6 cfs), NOAA Fisheries'});
-  else if(y<2011)Y.push({y,af:Math.min(6.2*CFS,4950),cat:'est',lo:4.9*CFS,hi:4950,how:'1986 to 1997 average, within the 4,950 acre-ft a year limit'});
-  else Y.push({y,af:kAvg,cat:'est',lo:Math.min(...Object.values(KNOWN))*AF,hi:4950,how:'2011 to 2016 average'});
-}
-// water year N = 75% of calendar year N (Jan to Sep) + 25% of calendar year N-1 (Oct to Dec)
-const RANK={known:0,doc:1,est:2};
-const Y=[];for(let i=1;i<C.length;i++){const a=C[i],b=C[i-1],lo=o=>o.lo==null?o.af:o.lo,hi=o=>o.hi==null?o.af:o.hi;
-  const cat=RANK[a.cat]>=RANK[b.cat]?a.cat:b.cat;
-  Y.push({y:a.y,af:.75*a.af+.25*b.af,cat,lo:cat==='known'?null:.75*lo(a)+.25*lo(b),hi:cat==='known'?null:.75*hi(a)+.25*hi(b),cy:a,cp:b,
-    how:`75% of ${a.y} (${f0(a.af)}) + 25% of ${b.y} (${f0(b.af)})`})}
-
 const NAME={known:'Known',doc:'Documented average',est:'Estimated'};
 const cfg={responsive:true,displaylogo:false};
 const lay=(yt,extra)=>Object.assign({margin:{l:64,r:16,t:10,b:44},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,system-ui,sans-serif',color:ink,size:13},
