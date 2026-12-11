@@ -206,7 +206,7 @@ async function run(ev){
     range={s,e,shift};
     if(!S.length)throw bad[0]?.reason||new Error('Nothing downloaded.');
     const nF=FILL?days.filter(d=>FILL.has(d)&&!S.some(x=>!x.ref&&x.d.has(d))).length:0;
-    status(`Loaded ${S.map(x=>`${x.id}: ${x.d.size} days${x.multi.length?` + ${x.multi.length} multi-day`:''}`).join(' · ')}${FILL?` · Landsburg fill: ${nF} days`:''}${bad.length?' · Failed: '+bad.map(b=>b.reason.message).join('; '):''}`,bad.length>0);
+    status(`Loaded ${S.map(x=>`${x.id}: ${x.d.size} days${x.multi.length?` + ${x.multi.length} multi-day`:''}`).join(' · ')}${FILL?` · Fill: ${nF} days`:''}${bad.length?' · Failed: '+bad.map(b=>b.reason.message).join('; '):''}`,bad.length>0);
     draw();
   }catch(err){status((err.message||String(err))+(err instanceof TypeError?' Check your internet connection.':''),true)}
   finally{$('go').disabled=false}
