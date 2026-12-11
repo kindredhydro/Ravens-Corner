@@ -284,17 +284,20 @@ function draw(){
 function plot(common){
   if(!window.Plotly){$('chart').innerHTML='<div class="empty">The chart library could not load. The table and downloads still work.</div>';return}
   const ink=getComputedStyle(document.body).color,line=getComputedStyle($('figs')).borderTopColor;
-  const tr=[];
+  const tr=[],DAY=864e5,noon=d=>d+' 12:00',X=days.map(noon);
+  // each day's bars share that day only: the gauges that reported split the day's width, so no empty slots push a bar onto the next day
+  const rep=new Map(days.map(d=>[d,S.filter(x=>x.d.has(d)||x.multi.some(m=>m.end===d)).map(x=>x.id)]));
+  const slot=(id,d)=>{const r=rep.get(d)||[],n=r.length,w=n?0.85*DAY/n:0;return{w,o:-0.425*DAY+Math.max(0,r.indexOf(id))*w}};
   S.forEach(x=>{
-    {const me=new Set(x.multi.map(m=>m.end)),cu=cumul(x,common);tr.push({x:days,y:days.map((d,i)=>(common?shared(d):(x.d.has(d)||me.has(d)))?cu[i]:null),connectgaps:false,type:'scatter',mode:'lines',name:x.name,legendgroup:x.id,line:{color:x.color,width:2},yaxis:'y2',hovertemplate:'%{y:.2f} in cumulative<extra>'+esc(x.id)+'</extra>'})}
-    tr.push({x:days,y:days.map(d=>x.d.has(d)?x.d.get(d):null),type:'bar',xperiod:864e5,xperiodalignment:'middle',name:x.id+' daily',legendgroup:x.id,offsetgroup:x.id,showlegend:false,marker:{color:x.color},hovertemplate:'%{y:.2f} in<extra>'+esc(x.id)+'</extra>'});
-    if(x.multi.length)tr.push({x:x.multi.map(m=>m.end),y:x.multi.map(m=>m.a),type:'bar',xperiod:864e5,xperiodalignment:'middle',name:x.id+' multi-day',legendgroup:x.id,offsetgroup:x.id,showlegend:false,marker:{color:'rgba(0,0,0,0)',line:{color:x.color,width:1.5}},customdata:x.multi.map(m=>m.start),hovertemplate:'%{y:.2f} in over several days from %{customdata}<extra>'+esc(x.id)+'</extra>'});
+    {const me=new Set(x.multi.map(m=>m.end)),cu=cumul(x,common);tr.push({x:X,y:days.map((d,i)=>(common?shared(d):(x.d.has(d)||me.has(d)))?cu[i]:null),connectgaps:false,type:'scatter',mode:'lines',name:x.name,legendgroup:x.id,line:{color:x.color,width:2},yaxis:'y2',hovertemplate:'%{y:.2f} in cumulative<extra>'+esc(x.id)+'</extra>'})}
+    tr.push({x:X,y:days.map(d=>x.d.has(d)?x.d.get(d):null),width:days.map(d=>slot(x.id,d).w),offset:days.map(d=>slot(x.id,d).o),type:'bar',name:x.id+' daily',legendgroup:x.id,showlegend:false,marker:{color:x.color},hovertemplate:'%{y:.2f} in<extra>'+esc(x.id)+'</extra>'});
+    if(x.multi.length)tr.push({x:x.multi.map(m=>noon(m.end)),y:x.multi.map(m=>m.a),width:x.multi.map(m=>slot(x.id,m.end).w),offset:x.multi.map(m=>slot(x.id,m.end).o),type:'bar',name:x.id+' multi-day',legendgroup:x.id,showlegend:false,marker:{color:'rgba(0,0,0,0)',line:{color:x.color,width:1.5}},customdata:x.multi.map(m=>m.start),hovertemplate:'%{y:.2f} in over several days from %{customdata}<extra>'+esc(x.id)+'</extra>'});
   });
-  {let c=0;tr.push({x:days,y:days.map(d=>{if(common&&!shared(d))return null;const a=avgDay(d);if(!a)return null;c+=a.v;return c}),connectgaps:false,type:'scatter',mode:'lines',name:'Average of available gauges',line:{color:ink,width:2.5,dash:'dot'},yaxis:'y2',hovertemplate:'%{y:.2f} in cumulative<extra>Average</extra>'})}
+  {let c=0;tr.push({x:X,y:days.map(d=>{if(common&&!shared(d))return null;const a=avgDay(d);if(!a)return null;c+=a.v;return c}),connectgaps:false,type:'scatter',mode:'lines',name:'Average of available gauges',line:{color:ink,width:2.5,dash:'dot'},yaxis:'y2',hovertemplate:'%{y:.2f} in cumulative<extra>Average</extra>'})}
   const ax={gridcolor:line,zerolinecolor:line,color:ink};
   const lay={margin:{l:60,r:20,t:10,b:40},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,sans-serif',color:ink,size:13},
-    barmode:'group',bargap:0.15,hovermode:'x unified',legend:{orientation:'h',y:-0.1},
-    xaxis:{...ax,type:'date'},
+    barmode:'overlay',hovermode:'x unified',legend:{orientation:'h',y:-0.1},
+    xaxis:{...ax,type:'date',hoverformat:'%b %-d, %Y'},
     yaxis:{...ax,domain:[0,0.42],title:{text:'Daily rain (in)'},rangemode:'tozero'},
     yaxis2:{...ax,domain:[0.5,1],title:{text:'Cumulative (in)'},rangemode:'tozero'}};
   const ch=$('chart');if(!ch.data)ch.innerHTML='';
