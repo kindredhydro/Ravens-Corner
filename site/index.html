@@ -287,6 +287,10 @@ const site=L.polygon(ll(PARCEL),{color:'#ff6f59',weight:3,fill:false}).addTo(map
   .bindPopup('<b>Ravens Corner site</b><br>King County parcel 3022079009<br><a href="https://blue.kingcounty.com/Assessor/eRealProperty/Detail.aspx?ParcelNbr=3022079009">Assessor record</a>')
   .bindTooltip('Site',{permanent:true,direction:'top',className:'lbl'});
 items.push({layer:site,name:'Ravens Corner site',kind:'King County parcel 3022079009',sw:'line',color:'#ff6f59'});
+const clark=L.polygon([[47.35806,-121.995],[47.35798,-122.0163],[47.36521,-122.01629],[47.36525,-121.99501]],{color:'#7b3fa0',weight:2,dashArray:'6 4',fillColor:'#7b3fa0',fillOpacity:.08}).addTo(map)
+  .bindPopup('<b>Clark Springs (City of Kent water supply)</b><br>Kent\'s largest source: an infiltration gallery under Rock Creek (built 1957) and three wells (built 1969), on about 320 acres in the S&frac12; of Section 26, T22N R6E (outline shown). The intake is just upstream of the USGS Flow and Rain Gauge, so the gauge measures Rock Creek after the withdrawal.<br>Withdrawals were 0 to 0.5 cfs before 1966; about 6.2 cfs on average in 1986 to 1997; about 3,500 to 4,200 acre-ft a year in 2011 to 2016.<br><small>Sources: City of Kent Water System Plan (2019), chapters 2, 4 and 6; NOAA Fisheries Biological Opinion for the Kent Rock Creek HCP (2011); BLM PLSS.</small>')
+  .bindTooltip('Clark Springs',{permanent:true,direction:'center',className:'lbl'});
+items.push({layer:clark,name:'Clark Springs',kind:'City of Kent water supply, intake just above the USGS gauge',sw:'line',color:'#7b3fa0'});
 GAUGES.forEach(g=>{
   const m=L.circleMarker([g.lat,g.lon],{radius:9,color:'#fff',weight:2,fillColor:g.color,fillOpacity:1}).addTo(map)
     .bindPopup(`<b>${g.name}</b><br><i>${g.kind}</i><br>${g.html}`)
