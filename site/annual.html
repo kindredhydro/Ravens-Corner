@@ -185,7 +185,7 @@ function monthly(){
     MT.push({x:MON,y:y.map((v,i)=>v==null?null:v-d[i]),name:n,legendgroup:n,offsetgroup:String(k),type:'bar',marker:{color:c,line:{color:bgm,width:2}},customdata:y.map((v,i)=>[v,d[i]]),
       hovertemplate:addCS?`${n}<br>%{x}: %{customdata[0]:.1f} cfs, of which Clark Springs %{customdata[1]:.1f} cfs<extra></extra>`:`${n}<br>%{x}: %{y:.1f} cfs<extra></extra>`});
     if(addCS)MT.push({x:MON,y:d,base:y.map((v,i)=>v==null?null:v-d[i]),name:n+', Clark Springs part',legendgroup:n,showlegend:k===2,offsetgroup:String(k),type:'bar',
-      marker:{color:c,opacity:.55,pattern:{shape:'.',fgcolor:bgm,size:6,solidity:.35},line:{color:bgm,width:2}},customdata:y.map((v,i)=>[v,d[i]]),
+      marker:{color:MON.map(()=>c),opacity:.55,pattern:{shape:'.',fgcolor:bgm,size:6,solidity:.35},line:{color:bgm,width:2}},customdata:y.map((v,i)=>[v,d[i]]),
       hovertemplate:`${n}<br>%{x}: Clark Springs %{customdata[1]:.1f} cfs of %{customdata[0]:.1f} cfs<extra></extra>`})});
   if(addCS)MT.filter(t=>t.base).forEach((t,i,a)=>{t.name=i===a.length-1?'Clark Springs part (speckled)':t.name;t.showlegend=i===a.length-1});
   Plotly.react('months',MT,
