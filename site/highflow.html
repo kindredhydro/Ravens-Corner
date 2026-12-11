@@ -62,7 +62,7 @@ th:first-child,td:first-child{text-align:left}
 details{margin-top:10px}
 summary{cursor:pointer;color:var(--lime);font-size:14px}
 </style>
-<style>#sc1,#sc2{width:100%;height:clamp(380px,55vh,560px)}.seg{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}.seg button{width:auto;min-height:36px;padding:4px 12px;background:var(--panel);color:var(--ink);border-color:var(--line);font-size:14px}.seg button[aria-pressed=true]{background:var(--hd);color:#fff;border-color:var(--hd)}</style>
+<style>#sc1,#sc2,#sc3{width:100%;height:clamp(380px,55vh,560px)}.seg{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}.seg button{width:auto;min-height:36px;padding:4px 12px;background:var(--panel);color:var(--ink);border-color:var(--line);font-size:14px}.seg button[aria-pressed=true]{background:var(--hd);color:#fff;border-color:var(--hd)}</style>
 <style>.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px 16px;margin-top:18px;align-items:end}.ctl label{display:block;font-size:13px;color:var(--lime);margin-bottom:4px}.ctl .chk{display:flex;gap:8px;align-items:center;color:#fff;font-size:14px}.ctl .chk input{width:auto;min-height:auto}</style>
 <style>.proj{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;justify-content:space-between;margin:0 0 18px;padding-bottom:14px;border-bottom:1px solid rgba(230,245,200,.25)}.proj .pn{flex:1 1 260px;max-width:460px}.proj .pn label{margin:0}#pname{background:transparent;border:0;border-bottom:1px dashed #6fa79c;border-radius:0;color:#fff;min-height:38px;padding:4px 0;font-size:18px}#pname::placeholder{color:#a9cbc3}.ptools{display:flex;flex-wrap:wrap;gap:8px}.ptools button{width:auto;min-height:38px;padding:4px 14px;background:transparent;color:var(--lime);border-color:var(--lime);border-radius:0;text-transform:uppercase;letter-spacing:.08em;font-size:12px;font-weight:600}.ptools button:hover{background:var(--lime);color:var(--hd)}.ptools button:disabled{opacity:.6;cursor:progress}#status .lnk{width:auto;min-height:auto;padding:0;border:0;background:none;color:var(--lime);text-decoration:underline;font-size:inherit;font-weight:600}#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#14201d;color:#fff;padding:10px 16px;border-radius:6px;opacity:0;pointer-events:none;transition:.2s;z-index:10;font-size:14px;max-width:90vw;box-shadow:0 4px 16px rgba(0,0,0,.25)}#toast.on{opacity:1;transform:translate(-50%,0)}</style>
 </head>
@@ -98,6 +98,12 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
   <h2>Rain before the storm against peak flow</h2>
   <p class="note">Larger markers are bigger storms. The vertical line is the threshold.</p>
   <div id="sc2"></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Annual flow against annual rainfall</h2>
+  <p class="note">One point per complete water year (October to September) with no more than 5 days of flow and fewer than 30 days of rain missing. Annual flow is the Rock Creek runoff past the USGS gauge in acre-feet: the mean daily flow times the days in the year. Annual rainfall is the water-year total of the daily gauge average. The dashed line is the straight-line fit.</p>
+  <div class="figs" id="afigs"></div>
+  <div id="sc3"></div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>Storms</h2>
@@ -191,6 +197,20 @@ function figs(P,T){
     layout:lay(T,(AN==='wy'?'Water-year rain':`Rain in the previous ${AN} days`)+' before the storm (in)','Peak daily flow (cfs)',{shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:hq,y1:hq,line:{color:T.ink,width:1.5,dash:'dash'}},{type:'line',yref:'paper',y0:0,y1:1,x0:thr,x1:thr,line:{color:T.mute,width:1.5}}]})};
   return[f1,f2];
 }
+function annual(){
+  const W=new Map();D.forEach(x=>{const w=wyOf(x.d),o=W.get(w)||W.set(w,{wy:w,p:0,pn:0,q:0,qn:0,n:0}).get(w);o.n++;if(x.p!=null){o.p+=x.p;o.pn++}if(x.q!=null){o.q+=x.q;o.qn++}});
+  const last=D.length?D[D.length-1].d:'';
+  return[...W.values()].filter(o=>`${o.wy}-09-30`<=last&&o.n>=365&&o.n-o.qn<=5&&o.n-o.pn<30).map(o=>({wy:o.wy,p:o.p,cfs:o.q/o.qn,af:o.q/o.qn*o.n*1.9835}));
+}
+function annualFig(T){
+  const Y=annual(),xs=Y.map(o=>o.p),ys=Y.map(o=>o.af),f=fit(xs,ys),r=corr(xs,ys);
+  const data=[{x:xs,y:ys,text:Y.map(o=>'WY'+o.wy),type:'scatter',mode:'markers+text',textposition:'top center',textfont:{size:11,color:T.mute},name:'Water year',
+    marker:{color:T.ABOVE,size:10,line:{color:T.edge,width:1.5}},customdata:Y.map(o=>o.cfs),hovertemplate:'%{text}<br>Rain %{x:.1f} in<br>Flow %{y:,.0f} acre-ft (mean %{customdata:.1f} cfs)<extra></extra>'}];
+  if(f&&xs.length){const x0=Math.min(...xs)*0.95,x1=Math.max(...xs)*1.05;data.push({x:[x0,x1],y:[f.b+f.m*x0,f.b+f.m*x1],type:'scatter',mode:'lines',name:'Fit',line:{color:T.ink,width:2,dash:'dash'},hoverinfo:'skip'})}
+  const layout=lay(T,'Water-year rainfall, average of the gauges (in)','Water-year flow, Rock Creek at USGS 12118400 (acre-ft)',{showlegend:false,yaxis:{gridcolor:T.grid,zeroline:false,tickfont:{color:T.mute},tickformat:',.0f',title:{text:'Water-year flow, Rock Creek at USGS 12118400 (acre-ft)',font:{color:T.mute}},rangemode:'tozero'},
+    annotations:f?[{xref:'paper',yref:'paper',x:0,y:1,xanchor:'left',yanchor:'top',showarrow:false,font:{color:T.ink,size:13},text:`Flow = ${Math.round(f.m).toLocaleString()} × rain ${f.b<0?'−':'+'} ${Math.round(Math.abs(f.b)).toLocaleString()} acre-ft · r = ${fmt(r)}, R² = ${fmt(r*r)}, n = ${xs.length}`}]:[]});
+  return{data,layout,n:xs.length,f,r};
+}
 const keyFigs=P=>{const {AL,thr,hq}=P,{sa,sb}=groups(P);return[
   [`${sa.hits} of ${sa.n}`,`Storms above ${hq} cfs after ${thr} in of ${AL}`],
   [`${sb.hits} of ${sb.n}`,`Storms above ${hq} cfs before ${thr} in (highest ${fmt(sb.max,1)} cfs)`],
@@ -203,6 +223,8 @@ function render(){
   $('figs').innerHTML=keyFigs(P).map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
   const [f1,f2]=figs(P,T0);
   Plotly.react('sc1',f1.data,f1.layout,cfg);Plotly.react('sc2',f2.data,f2.layout,cfg);
+  if(D.length){const a=annualFig(T0);Plotly.react('sc3',a.data,a.layout,cfg);
+    $('afigs').innerHTML=a.f?[[`${Math.round(a.f.m).toLocaleString()} acre-ft`,'Extra annual flow per inch of water-year rain'],[`r = ${fmt(a.r)}`,`Correlation, ${a.n} water years`],[`${fmt(-a.f.b/a.f.m,1)} in`,'Rainfall at which the fit gives zero flow']].map(([b,t])=>`<div><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join(''):''}
   $('tbl').innerHTML='<tr>'+stormHead(P).map(h=>`<th>${esc(h)}</th>`).join('')+'</tr>'+stormRows(P).map(r=>'<tr>'+r.map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('');
 }
 function analyse(){ev=compute(par());S.results=pack();store();render()}
@@ -235,7 +257,7 @@ $('preport').onclick=async()=>{
   const btn=$('preport');btn.disabled=true;
   try{
     S.name=$('pname').value;const P=par(),R=S.results,TL=TH(false),I=S.inputs;
-    const imgs=await Promise.all(figs(P,TL).map(f=>Plotly.toImage({data:f.data,layout:{...f.layout,paper_bgcolor:'#ffffff',plot_bgcolor:'#ffffff',font:{...f.layout.font,family:'Open Sans, Arial, sans-serif'}}},{format:'png',width:1000,height:560}).catch(()=>'')));
+    const imgs=await Promise.all([...figs(P,TL),annualFig(TL)].map(f=>Plotly.toImage({data:f.data,layout:{...f.layout,paper_bgcolor:'#ffffff',plot_bgcolor:'#ffffff',font:{...f.layout.font,family:'Open Sans, Arial, sans-serif'}}},{format:'png',width:1000,height:560}).catch(()=>'')));
     const logo=await logoURL();
     const tr=(l,v)=>`<tr><td>${esc(l)}</td><td>${v}</td></tr>`;
     const g=R.summary,num=(v,d)=>v==null||isNaN(v)?'–':fmt(v,d);
@@ -253,6 +275,7 @@ $('preport').onclick=async()=>{
 <table style="margin-top:16px"><tr><th></th><th class="n">After ${esc(P.thr)} in</th><th class="n">Before ${esc(P.thr)} in</th></tr>${sumRows}</table>
 <h2>Storm rain against peak flow</h2>${imgs[0]?`<img class="fig" src="${imgs[0]}" alt="Storm rain against peak flow">`:'<p class="note">The chart could not be drawn.</p>'}<p class="note">Blue storms came after the rain before the storm had passed the threshold; orange storms came before. The lines are straight-line fits for each group. The dashed line is the high-flow level.</p>
 <h2>Rain before the storm against peak flow</h2>${imgs[1]?`<img class="fig" src="${imgs[1]}" alt="Rain before the storm against peak flow">`:'<p class="note">The chart could not be drawn.</p>'}<p class="note">Larger markers are bigger storms. The vertical line is the threshold.</p>
+<h2>Annual flow against annual rainfall</h2>${imgs[2]?`<img class="fig" src="${imgs[2]}" alt="Annual flow against annual rainfall">`:'<p class="note">The chart could not be drawn.</p>'}<p class="note">One point per complete water year with no more than 5 days of flow and fewer than 30 days of rain missing. Flow is Rock Creek runoff past USGS 12118400 in acre-feet; rain is the water-year total of the daily gauge average. The dashed line is the straight-line fit.</p>
 <h2>Storms <small>(${ev.length}, largest peak first)</small></h2><table class="st"><tr>${stormHead(P).map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${stormRows(P).map(r=>'<tr>'+r.map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('')}</table>
 <div class="kf">Prepared with the Ravens Corner rainfall and flow analysis · kindredhydro.com</div></body></html>`;
     download(slug(S.name)+'-summary.html',html,'text/html');toast('Saved '+slug(S.name)+'-summary.html');
