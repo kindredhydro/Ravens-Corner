@@ -167,6 +167,9 @@ fetch('terrain/meta.json').then(r=>r.ok?r.json():null).then(m=>{if(!m)return;
 // features, as on the home map
 L.polyline(ll(ROCK),{pane:'top',color:'#1f6fd1',weight:5,opacity:.9}).addTo(map)
   .bindPopup('<b>Rock Creek</b><br>Flows north-west past the site and the USGS Flow and Rain Gauge to the Cedar River at Maple Valley.').bindTooltip('Rock Creek',{sticky:true,className:'lbl'});
+L.polygon([[47.35806,-121.995],[47.35798,-122.0163],[47.36521,-122.01629],[47.36525,-121.99501]],{pane:'top',color:'#7b3fa0',weight:2,dashArray:'6 4',fillColor:'#7b3fa0',fillOpacity:.08}).addTo(map)
+  .bindPopup('<b>Clark Springs (City of Kent water supply)</b><br>Kent\'s largest source: an infiltration gallery under Rock Creek (built 1957) and three wells (built 1969), on about 320 acres in the S&frac12; of Section 26, T22N R6E (outline shown). The intake is just upstream of the USGS Flow and Rain Gauge, so the gauge measures Rock Creek after the withdrawal.<br>Withdrawals were 0 to 0.5 cfs before 1966; about 6.2 cfs on average in 1986 to 1997; about 3,500 to 4,200 acre-ft a year in 2011 to 2016.<br><small>Sources: City of Kent Water System Plan (2019), chapters 2, 4 and 6; NOAA Fisheries Biological Opinion for the Kent Rock Creek HCP (2011); BLM PLSS.</small>')
+  .bindTooltip('Clark Springs',{permanent:true,direction:'center',className:'lbl'});
 L.polygon(ll(PARCEL),{pane:'top',color:'#ff6f59',weight:3,fill:false}).addTo(map)
   .bindPopup('<b>Ravens Corner site</b><br>King County parcel 3022079009').bindTooltip('Site',{permanent:true,direction:'top',className:'lbl'});
 GAUGES.forEach(g=>L.circleMarker([g.lat,g.lon],{pane:'top',radius:9,color:'#fff',weight:2,fillColor:g.color,fillOpacity:1}).addTo(map)
