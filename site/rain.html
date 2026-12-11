@@ -126,7 +126,7 @@ td small{color:var(--mute)}
 
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="rainfill.js"></script>
+<script src="rainfill.js?v=2"></script>
 <script>
 {
 const API='https://api.waterdata.usgs.gov/ogcapi/v1/collections/';
@@ -197,7 +197,7 @@ async function run(ev){
     const res=await Promise.allSettled(jobs);
     FILL=null;const wantL=$('landsburg').checked;
     if(($('fill').checked||wantL)&&window.RainFill){try{const F=await RainFill.load(s,e);if($('fill').checked)FILL=F;
-      if(wantL){const L=F.raw.USC00454486||new Map();res.push({status:'fulfilled',value:{id:'Landsburg',name:'Landsburg (NOAA, as reported, not in the average)',src:'NOAA',d:L,multi:[],ref:true}})}
+      if(wantL){const L=(F.raw&&F.raw.USC00454486)||new Map();res.push({status:'fulfilled',value:{id:'Landsburg',name:'Landsburg (NOAA, as reported, not in the average)',src:'NOAA',d:L,multi:[],ref:true}})}
     }catch(err){res.push({status:'rejected',reason:new Error('Landsburg fill: '+(err.message||err))})}}
     const bad=res.filter(r=>r.status==='rejected');
     S=res.filter(r=>r.status==='fulfilled'&&r.value&&r.value.d).map(r=>r.value);
