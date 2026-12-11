@@ -7,7 +7,7 @@ const KNOWN={2011:1375.9,2012:1340.8,2013:1297.8,2014:1347.3,2015:1188.3,2016:11
 const f0=v=>Math.round(v).toLocaleString();
 const kAvg=Object.values(KNOWN).reduce((a,b)=>a+b,0)/6*AF;
 const thisYear=new Date().getFullYear();
-const C=[];for(let y=1955;y<=thisYear;y++){const Y=C;
+const C=[];for(let y=1955;y<=thisYear+1;y++){const Y=C;
   if(KNOWN[y])Y.push({y,af:KNOWN[y]*AF,mg:KNOWN[y],cat:'known',lo:null,hi:null,how:'Kent Water System Plan (2019), Table 4-4'});
   else if(y<1966)Y.push({y,af:0.25*CFS,cat:'est',lo:0,hi:0.5*CFS,how:'0 to 0.5 cfs before 1966 (NOAA Fisheries); midpoint used'});
   else if(y<1986)Y.push({y,af:6.2*CFS,cat:'est',lo:4.9*CFS,hi:7.6*CFS,how:'Assumed equal to the 1986 to 1997 average'});

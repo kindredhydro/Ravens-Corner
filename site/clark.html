@@ -112,7 +112,7 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
 </div></section>
 </main>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
-<script src="clarkdiv.js?v=1"></script>
+<script src="clarkdiv.js?v=2"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -120,7 +120,7 @@ const dark=matchMedia('(prefers-color-scheme: dark)').matches;
 const ink=dark?'#efefef':'#191919',mute=dark?'#9c9c9c':'#666666',grid=dark?'#2a2a2a':'#e6e6e6';
 const COL={known:dark?'#338ced':'#257de0',doc:dark?'#00a888':'#0a8f72',est:dark?'#6b6b6b':'#b3b3b3'};
 document.documentElement.style.setProperty('--c1',COL.known);document.documentElement.style.setProperty('--c2',COL.doc);document.documentElement.style.setProperty('--c3',COL.est);
-const {AF,CFS,KNOWN,C,Y}=ClarkDiv;
+const {AF,CFS,KNOWN}=ClarkDiv,thisYear0=new Date().getFullYear(),C=ClarkDiv.C.filter(o=>o.y<=thisYear0),Y=ClarkDiv.Y.filter(o=>o.y<=thisYear0);
 const f0=v=>Math.round(v).toLocaleString();
 const kAvg=Object.values(KNOWN).reduce((a,b)=>a+b,0)/6*AF;
 const thisYear=new Date().getFullYear();
