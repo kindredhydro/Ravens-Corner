@@ -67,7 +67,7 @@ td small{color:var(--mute)}
 <header class="band"><div class="wrap">
   <nav><a href="./">Map</a><a href="flow.html">Rock Creek Flow and Rainfall</a><a href="annual.html">Annual and Monthly Flow Summary</a><a href="rain.html" aria-current="page">Rainfall</a><a href="highflow.html">Rainfall and Flow Analysis</a><a href="recharge.html">Groundwater Recharge</a><a href="geology.html">Geology Map</a></nav>
   <h1>Rainfall</h1>
-  <p class="sub">Daily rainfall at the USGS Flow and Rain Gauge (USGS 12118400, Rock Creek at Hwy 516) overlaid with <a href="https://green2.kingcounty.gov/hydrology/GaugeSite.aspx?G_ID=2279">Ravensdale Weather</a> (King County RAV_WS) and two CoCoRaHS volunteer gauges, the <a href="https://dex.cocorahs.org/stations/WA-KG-298">Maple Valley Rain Gauge</a> (WA-KG-298) and the <a href="https://dex.cocorahs.org/stations/WA-KG-328">Black Diamond Rain Gauge</a> (WA-KG-328), with the NOAA <a href="https://www.ncei.noaa.gov/access/past-weather/USC00454486">Landsburg</a> gauge (USC00454486) shown for comparison.</p>
+  <p class="sub">Daily rainfall at the USGS Flow and Rain Gauge (USGS 12118400, Rock Creek at Hwy 516) overlaid with <a href="https://green2.kingcounty.gov/hydrology/GaugeSite.aspx?G_ID=2279">Ravensdale Weather</a> (King County RAV_WS) and two CoCoRaHS volunteer gauges, the <a href="https://dex.cocorahs.org/stations/WA-KG-298">Maple Valley Rain Gauge</a> (WA-KG-298) and the <a href="https://dex.cocorahs.org/stations/WA-KG-328">Black Diamond Rain Gauge</a> (WA-KG-328), with the NOAA <a href="https://www.ncei.noaa.gov/access/past-weather/USC00454486">Landsburg</a> gauge (USC00454486), scaled to the USGS gauge (× 0.79), shown for comparison.</p>
   <form id="f">
     <div><label for="usgs">USGS site number</label><input id="usgs" value="12118400" inputmode="numeric" autocomplete="off"></div>
     <div><label for="coco">CoCoRaHS stations (comma separated)</label><input id="coco" value="WA-KG-298, WA-KG-328" autocomplete="off"></div>
@@ -83,7 +83,7 @@ td small{color:var(--mute)}
     <button type="button" data-p="2003">Full record (since Oct 2003)</button>
   </div>
   <label class="chk"><input type="checkbox" id="kc" checked> Include Ravensdale Weather (King County RAV_WS, daily since Dec 2023, refreshed daily at 9 AM)</label>
-  <label class="chk"><input type="checkbox" id="landsburg" checked> Show Landsburg (NOAA USC00454486, 2.5 mi away, daily) on the charts and tables, as reported and not in the average</label>
+  <label class="chk"><input type="checkbox" id="landsburg" checked> Show Landsburg (NOAA USC00454486, 2.5 mi away, daily) on the charts and tables, scaled to the USGS gauge (× 0.79) and not in the average</label>
   <label class="chk"><input type="checkbox" id="fill" checked> In the average, fill days when no gauge reported from the NOAA Landsburg gauge, scaled to the USGS gauge (× 0.79)</label>
   <label class="chk"><input type="checkbox" id="shift" checked> Assign each CoCoRaHS morning reading to the previous day, to line up with USGS calendar-day totals</label>
   <div id="status" role="status" aria-live="polite"></div>
@@ -197,7 +197,7 @@ async function run(ev){
     const res=await Promise.allSettled(jobs);
     FILL=null;const wantL=$('landsburg').checked;
     if(($('fill').checked||wantL)&&window.RainFill){try{const F=await RainFill.load(s,e);if($('fill').checked)FILL=F;
-      if(wantL){const L=(F.raw&&F.raw.USC00454486)||new Map();res.push({status:'fulfilled',value:{id:'Landsburg',name:'Landsburg (NOAA, as reported, not in the average)',src:'NOAA',d:L,multi:[],ref:true}})}
+      if(wantL){const st=RainFill.STATIONS.find(x=>x.id==='USC00454486'),L=new Map();((F.raw&&F.raw.USC00454486)||new Map()).forEach((v,d)=>L.set(d,+(v*st.scale).toFixed(3)));res.push({status:'fulfilled',value:{id:'Landsburg × 0.79',name:'Landsburg × 0.79 (scaled to the USGS gauge, not in the average)',src:'NOAA',d:L,multi:[],ref:true}})}
     }catch(err){res.push({status:'rejected',reason:new Error('Landsburg fill: '+(err.message||err))})}}
     const bad=res.filter(r=>r.status==='rejected');
     S=res.filter(r=>r.status==='fulfilled'&&r.value&&r.value.d).map(r=>r.value);
@@ -287,8 +287,8 @@ function plot(common){
   const tr=[];
   S.forEach(x=>{
     {const me=new Set(x.multi.map(m=>m.end)),cu=cumul(x,common);tr.push({x:days,y:days.map((d,i)=>(common?shared(d):(x.d.has(d)||me.has(d)))?cu[i]:null),connectgaps:false,type:'scatter',mode:'lines',name:x.name,legendgroup:x.id,line:{color:x.color,width:2},yaxis:'y2',hovertemplate:'%{y:.2f} in cumulative<extra>'+esc(x.id)+'</extra>'})}
-    tr.push({x:days,y:days.map(d=>x.d.has(d)?x.d.get(d):null),type:'bar',name:x.id+' daily',legendgroup:x.id,offsetgroup:x.id,showlegend:false,marker:{color:x.color},hovertemplate:'%{y:.2f} in<extra>'+esc(x.id)+'</extra>'});
-    if(x.multi.length)tr.push({x:x.multi.map(m=>m.end),y:x.multi.map(m=>m.a),type:'bar',name:x.id+' multi-day',legendgroup:x.id,offsetgroup:x.id,showlegend:false,marker:{color:'rgba(0,0,0,0)',line:{color:x.color,width:1.5}},customdata:x.multi.map(m=>m.start),hovertemplate:'%{y:.2f} in over several days from %{customdata}<extra>'+esc(x.id)+'</extra>'});
+    tr.push({x:days,y:days.map(d=>x.d.has(d)?x.d.get(d):null),type:'bar',xperiod:864e5,xperiodalignment:'middle',name:x.id+' daily',legendgroup:x.id,offsetgroup:x.id,showlegend:false,marker:{color:x.color},hovertemplate:'%{y:.2f} in<extra>'+esc(x.id)+'</extra>'});
+    if(x.multi.length)tr.push({x:x.multi.map(m=>m.end),y:x.multi.map(m=>m.a),type:'bar',xperiod:864e5,xperiodalignment:'middle',name:x.id+' multi-day',legendgroup:x.id,offsetgroup:x.id,showlegend:false,marker:{color:'rgba(0,0,0,0)',line:{color:x.color,width:1.5}},customdata:x.multi.map(m=>m.start),hovertemplate:'%{y:.2f} in over several days from %{customdata}<extra>'+esc(x.id)+'</extra>'});
   });
   {let c=0;tr.push({x:days,y:days.map(d=>{if(common&&!shared(d))return null;const a=avgDay(d);if(!a)return null;c+=a.v;return c}),connectgaps:false,type:'scatter',mode:'lines',name:'Average of available gauges',line:{color:ink,width:2.5,dash:'dot'},yaxis:'y2',hovertemplate:'%{y:.2f} in cumulative<extra>Average</extra>'})}
   const ax={gridcolor:line,zerolinecolor:line,color:ink};
@@ -315,7 +315,7 @@ function sheet(){
   const body=days.map(d=>[d,...S.map(x=>x.d.has(d)?x.d.get(d):''),...(a=>a?[+a.v.toFixed(3),a.fill||a.n]:['',0])(avgDay(d)),...S.filter(x=>x.multi.length).map(x=>{const m=x.multi.filter(z=>z.end===d);return m.length?+m.reduce((a,z)=>a+z.a,0).toFixed(2):''})]);
   return {head,body};
 }
-const note=()=>`Sources: USGS Water Data API; King County Hydrologic Information Center (Ravensdale Weather, RAV_WS); CoCoRaHS (data.cocorahs.org)${FILL?'; NOAA NCEI daily summaries for the Landsburg fill (scaled x 0.79)':''}${S.some(x=>x.ref)?'; Landsburg column is NOAA USC00454486 as reported, not scaled and not in the average':''}. CoCoRaHS readings ${range.shift?'assigned to the day before the morning observation':'on their observation date'}. Downloaded ${new Date().toLocaleString()}.`;
+const note=()=>`Sources: USGS Water Data API; King County Hydrologic Information Center (Ravensdale Weather, RAV_WS); CoCoRaHS (data.cocorahs.org)${FILL?'; NOAA NCEI daily summaries for the Landsburg fill (scaled x 0.79)':''}${S.some(x=>x.ref)?'; Landsburg column is NOAA USC00454486 scaled x 0.791 to the USGS gauge, not in the average':''}. CoCoRaHS readings ${range.shift?'assigned to the day before the morning observation':'on their observation date'}. Downloaded ${new Date().toLocaleString()}.`;
 const fname=ext=>`rainfall-comparison-${range.s}-to-${range.e}.${ext}`;
 function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 $('csv').addEventListener('click',()=>{const {head,body}=sheet();const c=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v;
