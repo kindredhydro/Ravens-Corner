@@ -62,7 +62,7 @@ th:first-child,td:first-child{text-align:left}
 details{margin-top:10px}
 summary{cursor:pointer;color:var(--lime);font-size:14px}
 </style>
-<style>#hydro,#bars,#months{width:100%;height:clamp(380px,55vh,560px)}.seg{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}.seg button{width:auto;min-height:36px;padding:4px 12px;background:var(--panel);color:var(--ink);border-color:var(--line);font-size:14px}.seg button[aria-pressed=true]{background:var(--hd);color:#fff;border-color:var(--hd)}</style>
+<style>#hydro,#bars,#months,#rainq{width:100%;height:clamp(380px,55vh,560px)}.seg{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}.seg button{width:auto;min-height:36px;padding:4px 12px;background:var(--panel);color:var(--ink);border-color:var(--line);font-size:14px}.seg button[aria-pressed=true]{background:var(--hd);color:#fff;border-color:var(--hd)}</style>
 </head>
 <body>
 <header class="band"><div class="wrap">
@@ -89,6 +89,12 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
   <div class="scroll"><table id="tbl"></table></div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Annual flow against annual rainfall</h2>
+  <p class="note">One point per complete water year since WY2004 with fewer than 30 days of rain missing. Annual flow is the water-year flow volume above. Annual rainfall is the water-year total of the daily average of the project rain gauges, as on the Rainfall page: the USGS Flow and Rain Gauge, Landsburg (NOAA, scaled to the USGS gauge × 0.79), Ravensdale Weather and the two CoCoRaHS gauges, with Auburn 8.2 SE or Palmer filling days when none reported. There is no rainfall record for WY1957 to WY1962. The dashed line is the straight-line fit.</p>
+  <div class="figs" id="rfigs"></div>
+  <div id="rainq"><div class="empty">Downloading rainfall…</div></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
   <h2>Median monthly flow</h2>
   <p class="note">For each complete water year, the mean flow in each month, then the median of those across the years. The current, partial water year is left out.</p>
   <div id="months"></div>
@@ -97,6 +103,7 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
 </div></section>
 </main>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="rainfill.js?v=3"></script>
 <script>
 {
 const API='https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily/items';
@@ -155,6 +162,29 @@ function monthly(){
     Object.assign(layout('Median of monthly mean flow (cfs)',{rangemode:'tozero'}),{barmode:'group',bargap:.25,xaxis:{tickfont:{color:ink}}}),cfg);
   $('mtbl').innerHTML='<tr><th>Month</th>'+S.map(x=>`<th>${x[0]}</th>`).join('')+'</tr>'+MON.map((m,i)=>`<tr><td>${m}</td>${S.map(x=>`<td>${x[2][i]==null?'':x[2][i].toFixed(2)}</td>`).join('')}</tr>`).join('');
 }
+async function rainChart(){
+  const el=$('rainq');
+  try{
+    if(!window.RainFill||!RainFill.dailyAverage)throw new Error('the rainfall script did not load');
+    const end=rows[rows.length-1].t,A=await RainFill.dailyAverage('2003-10-01',end);
+    const wyLen=wy=>((Date.UTC(wy,8,30)-Date.UTC(wy-1,9,1))/864e5)+1;
+    const Y=comp().filter(w=>w.wy>=2004).map(w=>{let p=0,n=0;A.forEach((v,d)=>{if(wyOf(d)===w.wy){p+=v;n++}});return{wy:w.wy,p,n,vol:w.vol,mean:w.mean,miss:wyLen(w.wy)-n}}).filter(o=>o.miss<30);
+    const xs=Y.map(o=>o.p),ys=Y.map(o=>o.vol),N=xs.length;
+    if(N<3)throw new Error('too few water years with rainfall');
+    const mx=xs.reduce((a,b)=>a+b)/N,my=ys.reduce((a,b)=>a+b)/N;let sxy=0,sxx=0,syy=0;xs.forEach((x,i)=>{sxy+=(x-mx)*(ys[i]-my);sxx+=(x-mx)**2;syy+=(ys[i]-my)**2});
+    const m=sxy/sxx,b=my-m*mx,r=sxy/Math.sqrt(sxx*syy),x0=Math.min(...xs)*0.95,x1=Math.max(...xs)*1.05;
+    el.innerHTML='';
+    Plotly.react(el,[{x:xs,y:ys,text:Y.map(o=>'WY'+o.wy),type:'scatter',mode:'markers+text',textposition:'top center',textfont:{size:11,color:mute},
+        marker:{color:PER.new.col,size:10,line:{color:dark?'#191919':'#ffffff',width:1.5}},customdata:Y.map(o=>[o.mean,o.miss]),
+        hovertemplate:'%{text}<br>Rain %{x:.1f} in<br>Flow %{y:,.0f} acre-ft (mean %{customdata[0]:.1f} cfs)<br>%{customdata[1]} days without rain data<extra></extra>'},
+      {x:[x0,x1],y:[b+m*x0,b+m*x1],type:'scatter',mode:'lines',line:{color:ink,width:2,dash:'dash'},hoverinfo:'skip'}],
+      Object.assign(layout('Water-year flow volume (acre-ft)',{rangemode:'tozero',tickformat:',.0f'}),{showlegend:false,margin:{l:64,r:16,t:34,b:54},
+        xaxis:{gridcolor:grid,zeroline:false,tickfont:{color:mute},title:{text:'Water-year rainfall, average of the gauges (in)',font:{color:mute}}},
+        annotations:[{xref:'paper',yref:'paper',x:0,y:1.02,xanchor:'left',yanchor:'bottom',showarrow:false,font:{color:ink,size:13},
+          text:`Flow = ${Math.round(m).toLocaleString()} × rain ${b<0?'−':'+'} ${Math.round(Math.abs(b)).toLocaleString()} acre-ft · r = ${r.toFixed(2)}, R² = ${(r*r).toFixed(2)}, n = ${N}`}]}),cfg);
+    $('rfigs').innerHTML=`<div><b>${Math.round(m).toLocaleString()} acre-ft</b><span>Extra annual flow per inch of water-year rain</span></div><div><b>r = ${r.toFixed(2)}</b><span>Correlation, ${N} water years (R² = ${(r*r).toFixed(2)})</span></div><div><b>${(-b/m).toFixed(1)} in</b><span>Rainfall at which the fit gives zero flow</span></div>`;
+  }catch(e){el.innerHTML=`<div class="empty">The rainfall could not be loaded (${String(e.message||e).replace(/[<>&]/g,'')}).</div>`}
+}
 $('lin').onclick=()=>{log=false;$('lin').setAttribute('aria-pressed','true');$('log').setAttribute('aria-pressed','false');draw()};
 $('log').onclick=()=>{log=true;$('log').setAttribute('aria-pressed','true');$('lin').setAttribute('aria-pressed','false');draw()};
 $('csv').onclick=()=>{const t='date,water_year,flow_cfs,approval\n'+rows.map(r=>`${r.t},${r.wy},${r.q},${r.prov?'Provisional':'Approved'}`).join('\n');
@@ -168,7 +198,7 @@ $('csv').onclick=()=>{const t='date,water_year,flow_cfs,approval\n'+rows.map(r=>
   years=[...g].map(([wy,r])=>{const n=((Date.UTC(wy,8,30)-Date.UTC(wy-1,9,1))/864e5)+1;const s=r.reduce((a,b)=>a+b.q,0);
     return{wy,days:r.length,complete:r.length>=n-5,mean:s/r.length,vol:s*1.98347,max:Math.max(...r.map(x=>x.q)),min:Math.min(...r.map(x=>x.q)),prov:r.filter(x=>x.prov).length}});
   $('status').textContent=`${rows.length.toLocaleString()} daily values: WY1957 to WY1962 and 2001-10-01 to ${rows[rows.length-1].t}.`;
-  draw();bars();monthly();
+  draw();bars();monthly();rainChart();
 }catch(e){$('status').textContent='Could not load USGS data: '+e.message;$('status').className='err'}})();
 }
 </script>
