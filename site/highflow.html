@@ -64,10 +64,15 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
 </style>
 <style>#sc1,#sc2{width:100%;height:clamp(380px,55vh,560px)}.seg{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}.seg button{width:auto;min-height:36px;padding:4px 12px;background:var(--panel);color:var(--ink);border-color:var(--line);font-size:14px}.seg button[aria-pressed=true]{background:var(--hd);color:#fff;border-color:var(--hd)}</style>
 <style>.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px 16px;margin-top:18px;align-items:end}.ctl label{display:block;font-size:13px;color:var(--lime);margin-bottom:4px}.ctl .chk{display:flex;gap:8px;align-items:center;color:#fff;font-size:14px}.ctl .chk input{width:auto;min-height:auto}</style>
+<style>.proj{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;justify-content:space-between;margin:0 0 18px;padding-bottom:14px;border-bottom:1px solid rgba(230,245,200,.25)}.proj .pn{flex:1 1 260px;max-width:460px}.proj .pn label{margin:0}#pname{background:transparent;border:0;border-bottom:1px dashed #6fa79c;border-radius:0;color:#fff;min-height:38px;padding:4px 0;font-size:18px}#pname::placeholder{color:#a9cbc3}.ptools{display:flex;flex-wrap:wrap;gap:8px}.ptools button{width:auto;min-height:38px;padding:4px 14px;background:transparent;color:var(--lime);border-color:var(--lime);border-radius:0;text-transform:uppercase;letter-spacing:.08em;font-size:12px;font-weight:600}.ptools button:hover{background:var(--lime);color:var(--hd)}.ptools button:disabled{opacity:.6;cursor:progress}#status .lnk{width:auto;min-height:auto;padding:0;border:0;background:none;color:var(--lime);text-decoration:underline;font-size:inherit;font-weight:600}#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#14201d;color:#fff;padding:10px 16px;border-radius:6px;opacity:0;pointer-events:none;transition:.2s;z-index:10;font-size:14px;max-width:90vw;box-shadow:0 4px 16px rgba(0,0,0,.25)}#toast.on{opacity:1;transform:translate(-50%,0)}</style>
 </head>
 <body>
 <header class="band"><div class="wrap">
   <nav><a href="./">Map</a><a href="flow.html">Rock Creek Flow and Rainfall</a><a href="annual.html">Annual and Monthly Flow Summary</a><a href="rain.html">Rainfall</a><a href="highflow.html" aria-current="page">Rainfall and Flow Analysis</a><a href="recharge.html">Groundwater Recharge</a><a href="geology.html">Geology Map</a></nav>
+  <div class="proj">
+    <div class="pn"><label for="pname">Project</label><input id="pname" placeholder="Untitled project" autocomplete="off"></div>
+    <div class="ptools"><button type="button" id="pnew">New</button><button type="button" id="popen">Open</button><input type="file" id="openfile" accept=".json,application/json" hidden><button type="button" id="psave">Save</button><button type="button" id="preport">Summary report</button></div>
+  </div>
   <h1>Rainfall and flow analysis</h1>
   <p class="sub">Does Rock Creek only reach high flows once enough rain has fallen in the water year to fill groundwater storage? Each point is a storm: the wettest few-day rain total, paired with the peak daily flow at the USGS Flow and Rain Gauge (USGS 12118400) from the day before to two days after.</p>
   <div class="ctl">
@@ -78,7 +83,7 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
     <div><label for="hiq">High flow (cfs)</label><input id="hiq" type="number" step="5" min="10" value="90"></div>
     <div><label class="chk"><input type="checkbox" id="wet" checked> November to March storms only</label></div>
   </div>
-  <div id="status" role="status">Downloading flow and rainfall since October 2003…</div>
+  <div id="status" role="status"></div>
 </div></header>
 <main>
 <section class="band"><div class="wrap">
@@ -101,6 +106,7 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
   <p class="note">Rain is the daily average of the gauges that reported each day: the USGS Flow and Rain Gauge (from 2003), Ravensdale Weather (King County RAV_WS, from Dec 2023), and the Maple Valley Rain Gauge and Black Diamond Rain Gauge (CoCoRaHS WA-KG-298 and WA-KG-328, from 2022, each morning reading assigned to the day before). Rain before the storm is the total from October 1, or over the previous 30, 60 or 90 days, up to the start of the storm window; days with no rain data count as zero, and the table shows how many were missing. Flow is USGS daily mean discharge.</p>
 </div></section>
 </main>
+<div id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <script>
 {
@@ -108,56 +114,154 @@ const API='https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily/items';
 const COCO='https://data.cocorahs.org/export/exportreports.aspx?dtf=1&Format=CSV&ReportDateType=reportdate&TimesInGMT=False&ReportType=Daily';
 const $=id=>document.getElementById(id);
 const dark=matchMedia('(prefers-color-scheme: dark)').matches;
-const ink=dark?'#efefef':'#191919',mute=dark?'#9c9c9c':'#666666',grid=dark?'#2a2a2a':'#e6e6e6';
-const ABOVE=dark?'#338ced':'#257de0',BELOW=dark?'#e76624':'#f47230';
+const TH=d=>({ink:d?'#efefef':'#191919',mute:d?'#9c9c9c':'#666666',grid:d?'#2a2a2a':'#e6e6e6',ABOVE:d?'#338ced':'#257de0',BELOW:d?'#e76624':'#f47230',edge:d?'#191919':'#fff'});
+const T0=TH(dark);
 const addDays=(s,n)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 const wyOf=d=>{const y=+d.slice(0,4);return +d.slice(5,7)>=10?y+1:y};
 const fmt=(v,d=2)=>v==null||isNaN(v)?'':Number(v).toFixed(d);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function getAll(url){let out=[],next=url;while(next){const r=await fetch(next);if(!r.ok)throw new Error('USGS returned '+r.status);const j=await r.json();out=out.concat(j.features||[]);const n=(j.links||[]).find(l=>l.rel==='next');next=n?n.href:null}return out}
 const corr=(a,b)=>{const n=a.length;if(n<3)return null;const ma=a.reduce((s,v)=>s+v,0)/n,mb=b.reduce((s,v)=>s+v,0)/n;let sab=0,saa=0,sbb=0;for(let i=0;i<n;i++){sab+=(a[i]-ma)*(b[i]-mb);saa+=(a[i]-ma)**2;sbb+=(b[i]-mb)**2}return sab/Math.sqrt(saa*sbb)};
 const fit=(xs,ys)=>{const n=xs.length;if(n<3)return null;const mx=xs.reduce((a,b)=>a+b)/n,my=ys.reduce((a,b)=>a+b)/n;let sxy=0,sxx=0;xs.forEach((x,i)=>{sxy+=(x-mx)*(ys[i]-my);sxx+=(x-mx)**2});const m=sxy/sxx;return{m,b:my-m*mx}};
-let D=[],ev=[];
+
+// ---------- Project (saved inputs and results) ----------
+const KEY='rc-rainflow-project-v1',APP='ravens-corner-rain-flow';
+const DEF={ante:'60',thr:10,win:'5',minp:1.5,hiq:90,wet:true};
+const ANTE={wy:'The water year to date',30:'The previous 30 days',60:'The previous 60 days',90:'The previous 90 days'};
+const blank=()=>({app:APP,version:1,name:'',inputs:{...DEF},through:null,results:null});
+let Dall=[],D=[],ev=[],S=null,loadMsg='';
+try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+if(!S||S.app!==APP)S=blank();
+S.inputs={...DEF,...S.inputs};
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const readInputs=()=>({ante:$('ante').value,thr:+$('thr').value,win:$('win').value,minp:+$('minp').value,hiq:+$('hiq').value,wet:$('wet').checked});
+const writeInputs=()=>{const I=S.inputs;$('ante').value=String(I.ante);$('thr').value=I.thr;$('win').value=String(I.win);$('minp').value=I.minp;$('hiq').value=I.hiq;$('wet').checked=!!I.wet;$('pname').value=S.name||''};
+const par=()=>{const I=S.inputs,AN=String(I.ante);return{AN,AL:AN==='wy'?'water-year rain':`rain in the previous ${AN} days`,W:+I.win,thr:+I.thr,minp:+I.minp,hq:+I.hiq,wet:!!I.wet}};
+const clip=()=>{D=S.through?Dall.filter(x=>x.d<=S.through):Dall};
+const pack=()=>{const P=par(),g=groups(P),sm=s=>({storms:s.n,above_high_flow:s.hits,highest_peak_cfs:s.max,median_peak_cfs:s.med,slope_cfs_per_in:s.f?s.f.m:null,intercept_cfs:s.f?s.f.b:null,r:s.r});
+  return{calculated:new Date().toISOString(),data:{first:D.length?D[0].d:null,through:D.length?D[D.length-1].d:null,flow_days:D.filter(x=>x.q!=null).length,rain_days:D.filter(x=>x.p!=null).length},
+    summary:{after_threshold:sm(g.sa),before_threshold:sm(g.sb)},
+    storms:ev.map(e=>({start:e.start,end:e.d,rain_in:e.p,rain_before_in:e.ant,rain_days_missing_before:e.miss,peak_cfs:e.q,peak_date:e.qd,group:e.ant>=P.thr?'After':'Before'}))}};
+const unpack=r=>(r&&Array.isArray(r.storms)?r.storms:[]).map(s=>({start:s.start,d:s.end,p:+s.rain_in,ant:+s.rain_before_in,miss:+s.rain_days_missing_before,q:+s.peak_cfs,qd:s.peak_date}));
+function setStatus(extra){
+  const st=$('status');st.className='';
+  st.innerHTML=esc(extra||loadMsg)+(S.through?` This project uses data through ${esc(S.through)}, as saved. <button type="button" class="lnk" id="latest">Use the latest data</button>`:'');
+  const b=$('latest');if(b)b.onclick=()=>{S.through=null;clip();store();if(Dall.length)analyse();setStatus();toast('Now using data through '+(D.length?D[D.length-1].d:'today')+'.')};
+}
+let tt;function toast(m){const e=$('toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),3600)}
+const slug=s=>(s||'rainfall-flow-analysis').trim().replace(/[^\w\-]+/g,'_').slice(0,60)||'rainfall-flow-analysis';
+function download(filename,data,type){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}catch(e){toast('The download was not saved.')}}
+
+// ---------- Analysis ----------
 const cfg={responsive:true,displaylogo:false};
-const lay=(xt,yt,extra)=>Object.assign({margin:{l:64,r:16,t:10,b:54},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,system-ui,sans-serif',color:ink,size:13},
-  legend:{orientation:'h',y:-0.18,font:{color:ink}},hovermode:'closest',xaxis:{gridcolor:grid,zeroline:false,tickfont:{color:mute},title:{text:xt,font:{color:mute}}},yaxis:{gridcolor:grid,zeroline:false,tickfont:{color:mute},title:{text:yt,font:{color:mute}},rangemode:'tozero'}},extra||{});
-function analyse(){
-  const AN=$('ante').value,AL=AN==='wy'?'water-year rain':`rain in the previous ${AN} days`,W=+$('win').value,thr=+$('thr').value,minp=+$('minp').value,hq=+$('hiq').value,wet=$('wet').checked;
-  // rolling storm rain and water-year rain before the window
+const lay=(T,xt,yt,extra)=>Object.assign({margin:{l:64,r:16,t:10,b:54},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,system-ui,sans-serif',color:T.ink,size:13},
+  legend:{orientation:'h',y:-0.18,font:{color:T.ink}},hovermode:'closest',xaxis:{gridcolor:T.grid,zeroline:false,tickfont:{color:T.mute},title:{text:xt,font:{color:T.mute}}},yaxis:{gridcolor:T.grid,zeroline:false,tickfont:{color:T.mute},title:{text:yt,font:{color:T.mute}},rangemode:'tozero'}},extra||{});
+function compute(P){
+  const {AN,W,minp,wet}=P;
   let cum=0,miss=0,w=null;const before=[],missB=[];
   if(AN==='wy')D.forEach((x,i)=>{if(wyOf(x.d)!==w){w=wyOf(x.d);cum=0;miss=0}before[i]=cum;missB[i]=miss;if(x.p==null)miss++;else cum+=x.p});
   else{const n=+AN;D.forEach((x,i)=>{let t=0,m=0;for(let k=1;k<=n;k++){const y=D[i-k];if(!y||y.p==null)m++;else t+=y.p}before[i]=t;missB[i]=m})}
   const pw=D.map((x,i)=>{let s=0;for(let k=0;k<W;k++){const y=D[i-k];if(!y||y.p==null)return null;s+=y.p}return s});
-  ev=[];
+  const out=[];
   D.forEach((x,i)=>{const p=pw[i];if(p==null||p<minp)return;for(let k=-3;k<=3;k++){const q=pw[i+k];if(k&&q!=null&&(q>p||(q===p&&k<0)))return}
     const m=+x.d.slice(5,7);if(wet&&![11,12,1,2,3].includes(m))return;
     let q=null,qd=null;for(let k=-1;k<=2;k++){const y=D[i+k];if(y&&y.q!=null&&(q==null||y.q>q)){q=y.q;qd=y.d}}if(q==null)return;
-    const s0=i-W+1;ev.push({d:x.d,start:D[Math.max(0,s0)].d,p,ant:before[Math.max(0,s0)],miss:missB[Math.max(0,s0)],q,qd})});
-  const A=ev.filter(e=>e.ant>=thr),B=ev.filter(e=>e.ant<thr);
-  const st=g=>{const f=fit(g.map(e=>e.p),g.map(e=>e.q)),r=corr(g.map(e=>e.p),g.map(e=>e.q));const hits=g.filter(e=>e.q>hq).length;
+    const s0=i-W+1;out.push({d:x.d,start:D[Math.max(0,s0)].d,p,ant:before[Math.max(0,s0)],miss:missB[Math.max(0,s0)],q,qd})});
+  return out;
+}
+function groups(P){
+  const A=ev.filter(e=>e.ant>=P.thr),B=ev.filter(e=>e.ant<P.thr);
+  const st=g=>{const f=fit(g.map(e=>e.p),g.map(e=>e.q)),r=corr(g.map(e=>e.p),g.map(e=>e.q));const hits=g.filter(e=>e.q>P.hq).length;
     return{n:g.length,f,r,hits,max:g.length?Math.max(...g.map(e=>e.q)):null,med:g.length?g.map(e=>e.q).sort((a,b)=>a-b)[g.length>>1]:null}};
-  const sa=st(A),sb=st(B);
-  const hiDays=D.filter(x=>x.q>hq).length;
-  $('figs').innerHTML=`<div><b>${sa.hits} of ${sa.n}</b><span>Storms above ${hq} cfs after ${thr} in of ${AL}</span></div>`+
-    `<div><b>${sb.hits} of ${sb.n}</b><span>Storms above ${hq} cfs before ${thr} in (highest ${fmt(sb.max,1)} cfs)</span></div>`+
-    `<div><b>${sa.f?fmt(sa.f.m,1):'–'} vs ${sb.f?fmt(sb.f.m,1):'–'}</b><span>Extra cfs of peak flow per inch of storm rain, after vs before the threshold</span></div>`+
-    `<div><b>r = ${fmt(sa.r)} vs ${fmt(sb.r)}</b><span>Correlation of storm rain with peak flow, after vs before</span></div>`;
-  const xs=ev.map(e=>e.p),xmax=Math.max(...xs,1)*1.05;
-  const pts=(g,name,col)=>({x:g.map(e=>e.p),y:g.map(e=>e.q),type:'scatter',mode:'markers',name,marker:{color:col,size:9,line:{color:dark?'#191919':'#fff',width:1.5}},
+  return{A,B,sa:st(A),sb:st(B)};
+}
+function figs(P,T){
+  const {AN,AL,W,thr,hq}=P,{A,B,sa,sb}=groups(P);
+  const xmax=Math.max(...ev.map(e=>e.p),1)*1.05;
+  const pts=(g,name,col)=>({x:g.map(e=>e.p),y:g.map(e=>e.q),type:'scatter',mode:'markers',name,marker:{color:col,size:9,line:{color:T.edge,width:1.5}},
     customdata:g.map(e=>[e.start,e.d,e.ant,e.qd,e.miss]),hovertemplate:'Storm %{customdata[0]} to %{customdata[1]}<br>%{x:.2f} in of rain<br>Peak %{y:.1f} cfs on %{customdata[3]}<br>%{customdata[2]:.1f} in of '+AL+' before<extra></extra>'});
   const line=(s,col,name)=>s.f?{x:[0,xmax],y:[s.f.b,s.f.b+s.f.m*xmax].map(v=>Math.max(0,v)),type:'scatter',mode:'lines',name,line:{color:col,width:2},hoverinfo:'skip'}:null;
-  Plotly.react('sc1',[pts(A,`After ${thr} in of ${AL} (${A.length})`,ABOVE),pts(B,`Before ${thr} in (${B.length})`,BELOW),line(sa,ABOVE,'Fit, after'),line(sb,BELOW,'Fit, before')].filter(Boolean),
-    lay(`${W}-day storm rain (in)`,'Peak daily flow (cfs)',{shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:hq,y1:hq,line:{color:ink,width:1.5,dash:'dash'}}],
-      annotations:[{xref:'paper',x:0,y:hq,xanchor:'left',yanchor:'bottom',showarrow:false,text:hq+' cfs',font:{color:ink,size:12}}]}),cfg);
-  Plotly.react('sc2',[A,B].map((g,i)=>({x:g.map(e=>e.ant),y:g.map(e=>e.q),type:'scatter',mode:'markers',name:i?`Before ${thr} in`:`After ${thr} in`,
-      marker:{color:i?BELOW:ABOVE,size:g.map(e=>6+e.p*4),line:{color:dark?'#191919':'#fff',width:1.5}},customdata:g.map(e=>[e.start,e.d,e.p,e.qd]),
+  const f1={data:[pts(A,`After ${thr} in of ${AL} (${A.length})`,T.ABOVE),pts(B,`Before ${thr} in (${B.length})`,T.BELOW),line(sa,T.ABOVE,'Fit, after'),line(sb,T.BELOW,'Fit, before')].filter(Boolean),
+    layout:lay(T,`${W}-day storm rain (in)`,'Peak daily flow (cfs)',{shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:hq,y1:hq,line:{color:T.ink,width:1.5,dash:'dash'}}],
+      annotations:[{xref:'paper',x:0,y:hq,xanchor:'left',yanchor:'bottom',showarrow:false,text:hq+' cfs',font:{color:T.ink,size:12}}]})};
+  const f2={data:[A,B].map((g,i)=>({x:g.map(e=>e.ant),y:g.map(e=>e.q),type:'scatter',mode:'markers',name:i?`Before ${thr} in`:`After ${thr} in`,
+      marker:{color:i?T.BELOW:T.ABOVE,size:g.map(e=>6+e.p*4),line:{color:T.edge,width:1.5}},customdata:g.map(e=>[e.start,e.d,e.p,e.qd]),
       hovertemplate:'Storm %{customdata[0]} to %{customdata[1]}<br>%{customdata[2]:.2f} in of rain<br>Peak %{y:.1f} cfs on %{customdata[3]}<br>%{x:.1f} in of '+AL+' before<extra></extra>'})),
-    lay((AN==='wy'?'Water-year rain':`Rain in the previous ${AN} days`)+' before the storm (in)','Peak daily flow (cfs)',{shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:hq,y1:hq,line:{color:ink,width:1.5,dash:'dash'}},{type:'line',yref:'paper',y0:0,y1:1,x0:thr,x1:thr,line:{color:mute,width:1.5}}]}),cfg);
-  $('tbl').innerHTML=`<tr><th>Storm</th><th>Rain (in)</th><th>${AL[0].toUpperCase()+AL.slice(1)} before (in)</th><th>Rain days missing before</th><th>Peak flow (cfs)</th><th>Peak date</th><th>Group</th></tr>`+
-    ev.slice().sort((a,b)=>b.q-a.q).map(e=>`<tr><td>${e.start} to ${e.d}</td><td>${fmt(e.p)}</td><td>${fmt(e.ant,1)}</td><td>${e.miss}</td><td>${fmt(e.q,1)}</td><td>${e.qd}</td><td>${e.ant>=thr?'After':'Before'}</td></tr>`).join('');
+    layout:lay(T,(AN==='wy'?'Water-year rain':`Rain in the previous ${AN} days`)+' before the storm (in)','Peak daily flow (cfs)',{shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:hq,y1:hq,line:{color:T.ink,width:1.5,dash:'dash'}},{type:'line',yref:'paper',y0:0,y1:1,x0:thr,x1:thr,line:{color:T.mute,width:1.5}}]})};
+  return[f1,f2];
 }
-['ante','thr','win','minp','hiq','wet'].forEach(id=>$(id).addEventListener('change',()=>D.length&&analyse()));
-$('csv').onclick=()=>{const t='storm_start,storm_end,rain_in,wy_rain_before_in,rain_days_missing_before,peak_flow_cfs,peak_date\n'+ev.map(e=>[e.start,e.d,e.p.toFixed(2),e.ant.toFixed(2),e.miss,e.q,e.qd].join(',')).join('\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='storms-rain-vs-peak-flow.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
+const keyFigs=P=>{const {AL,thr,hq}=P,{sa,sb}=groups(P);return[
+  [`${sa.hits} of ${sa.n}`,`Storms above ${hq} cfs after ${thr} in of ${AL}`],
+  [`${sb.hits} of ${sb.n}`,`Storms above ${hq} cfs before ${thr} in (highest ${fmt(sb.max,1)} cfs)`],
+  [`${sa.f?fmt(sa.f.m,1):'–'} vs ${sb.f?fmt(sb.f.m,1):'–'}`,'Extra cfs of peak flow per inch of storm rain, after vs before the threshold'],
+  [`r = ${fmt(sa.r)} vs ${fmt(sb.r)}`,'Correlation of storm rain with peak flow, after vs before']]};
+const stormHead=P=>['Storm','Rain (in)',P.AL[0].toUpperCase()+P.AL.slice(1)+' before (in)','Rain days missing before','Peak flow (cfs)','Peak date','Group'];
+const stormRows=P=>ev.slice().sort((a,b)=>b.q-a.q).map(e=>[`${e.start} to ${e.d}`,fmt(e.p),fmt(e.ant,1),e.miss,fmt(e.q,1),e.qd,e.ant>=P.thr?'After':'Before']);
+function render(){
+  const P=par();
+  $('figs').innerHTML=keyFigs(P).map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  const [f1,f2]=figs(P,T0);
+  Plotly.react('sc1',f1.data,f1.layout,cfg);Plotly.react('sc2',f2.data,f2.layout,cfg);
+  $('tbl').innerHTML='<tr>'+stormHead(P).map(h=>`<th>${esc(h)}</th>`).join('')+'</tr>'+stormRows(P).map(r=>'<tr>'+r.map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('');
+}
+function analyse(){ev=compute(par());S.results=pack();store();render()}
+['ante','thr','win','minp','hiq','wet'].forEach(id=>$(id).addEventListener('change',()=>{S.inputs=readInputs();store();if(Dall.length)analyse();else if(S.results)S.results=null}));
+$('pname').addEventListener('input',()=>{S.name=$('pname').value;store()});
+$('csv').onclick=()=>{const t='storm_start,storm_end,rain_in,rain_before_in,rain_days_missing_before,peak_flow_cfs,peak_date\n'+ev.map(e=>[e.start,e.d,e.p.toFixed(2),e.ant.toFixed(2),e.miss,e.q,e.qd].join(',')).join('\n');
+  download(slug(S.name)+'-storms.csv',t,'text/csv')};
+
+// ---------- New, Open, Save ----------
+$('pnew').onclick=()=>{S=blank();writeInputs();clip();store();if(Dall.length)analyse();setStatus();toast('Started a new project with the default inputs.')};
+$('psave').onclick=()=>{if(!S.results){toast('Wait for the data to download before saving.');return}
+  S.name=$('pname').value;const out={...S,saved:new Date().toISOString(),through:S.through||S.results.data.through};store();
+  download(slug(S.name)+'.rainflow.json',JSON.stringify(out,null,1),'application/json');toast('Saved '+slug(S.name)+'.rainflow.json')};
+$('popen').onclick=()=>$('openfile').click();
+$('openfile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
+  f.text().then(txt=>{let o;try{o=JSON.parse(txt)}catch(er){o=null}
+    if(!o||o.app!==APP||!o.inputs){toast('That file is not a saved rainfall and flow analysis project.');return}
+    S={...blank(),name:o.name||'',inputs:{...DEF,...o.inputs},through:o.through||null,results:o.results||null};writeInputs();clip();
+    const saved=unpack(S.results);
+    if(Dall.length){analyse();
+      const same=saved.length===ev.length&&saved.every((s,i)=>s.d===ev[i].d&&Math.abs(s.q-ev[i].q)<1e-6&&Math.abs(s.p-ev[i].p)<1e-6);
+      toast('Opened '+(S.name||f.name)+(saved.length&&!same?'. Some storms differ from the saved file because the gauge records have been revised since it was saved.':'.'))}
+    else{ev=saved;store();if(ev.length)render();toast('Opened '+(S.name||f.name)+'. Showing the saved results while the data downloads.')}
+    setStatus()}).finally(()=>{e.target.value=''})});
+
+// ---------- Summary report ----------
+async function logoURL(){try{const b=await (await fetch('kindred-logo.webp')).blob();if(!b.size||!/image/.test(b.type))return'';return await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.onerror=()=>r('');fr.readAsDataURL(b)})}catch(e){return''}}
+$('preport').onclick=async()=>{
+  if(!S.results||!ev.length){toast('Wait for the analysis to finish before making the report.');return}
+  const btn=$('preport');btn.disabled=true;
+  try{
+    S.name=$('pname').value;const P=par(),R=S.results,TL=TH(false),I=S.inputs;
+    const imgs=await Promise.all(figs(P,TL).map(f=>Plotly.toImage({data:f.data,layout:{...f.layout,paper_bgcolor:'#ffffff',plot_bgcolor:'#ffffff',font:{...f.layout.font,family:'Open Sans, Arial, sans-serif'}}},{format:'png',width:1000,height:560}).catch(()=>'')));
+    const logo=await logoURL();
+    const tr=(l,v)=>`<tr><td>${esc(l)}</td><td>${v}</td></tr>`;
+    const g=R.summary,num=(v,d)=>v==null||isNaN(v)?'–':fmt(v,d);
+    const sumRows=[['Storms','storms',0],[`Storms above ${P.hq} cfs`,'above_high_flow',0],['Highest peak flow (cfs)','highest_peak_cfs',1],['Median peak flow (cfs)','median_peak_cfs',1],['Extra cfs of peak flow per inch of storm rain (fit slope)','slope_cfs_per_in',1],['Fit intercept (cfs)','intercept_cfs',1],['Correlation of storm rain with peak flow (r)','r',2]]
+      .map(([l,k,d])=>`<tr><td>${esc(l)}</td><td class="n">${num(g.after_threshold[k],d)}</td><td class="n">${num(g.before_threshold[k],d)}</td></tr>`).join('');
+    const title=S.name||'Ravens Corner rainfall and flow analysis';
+    const html=`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)} summary</title><link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Playfair+Display&display=swap" rel="stylesheet"><style>body{font:14px/1.55 'Open Sans',Arial,sans-serif;max-width:860px;margin:32px auto;padding:0 16px;color:#1b1b1b}table{border-collapse:collapse;width:100%}td,th{border-top:1px solid #dcdfea;padding:6px;vertical-align:top;text-align:left}th{color:#283878;font-weight:600}table:not(.st) td:first-child{width:50%}.n,.st td:not(:first-child),.st th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}.st{font-size:12.5px}h1,h2{font-family:'Playfair Display',Georgia,serif;font-weight:400;color:#283878}h1{font-size:28px;margin-bottom:4px}h2{font-size:20px;margin-top:28px;border-bottom:2px solid #283878;padding-bottom:4px}small,.note{color:#595959}.note{font-size:12.5px}img.fig{width:100%;height:auto;display:block;margin:8px 0}.figs{display:grid;grid-template-columns:repeat(2,1fr);gap:0;border-top:1px solid #dcdfea}.figs div{padding:10px 12px;border-bottom:1px solid #dcdfea}.figs b{display:block;font-size:20px;color:#283878}.kh{display:flex;align-items:center;justify-content:space-between;border-bottom:4px solid #283878;padding-bottom:10px;margin-bottom:12px}.kh img{height:40px;display:block}.lg em{display:none;font:700 19px/1 'Open Sans',Arial,sans-serif;font-style:normal;border:3px solid #002e5e}.lg em b{color:#00943d;padding:7px}.lg em i{font-style:normal;color:#fff;background:#002e5e;padding:7px}.lg.no img{display:none}.lg.no em{display:inline-flex}.kh>span:last-child{font-size:11px;text-transform:uppercase;letter-spacing:.125em;color:#283878}.kf{margin-top:36px;border-top:1px solid #dcdfea;padding-top:12px;text-align:center;font-size:11px;text-transform:uppercase;letter-spacing:.083em;color:#595959}@media print{h2{break-after:avoid}img.fig,tr{break-inside:avoid}}</style></head><body>
+<div class="kh"><span class="lg${logo?'':' no'}">${logo?`<img src="${logo}" alt="Kindred Hydro" onerror="this.parentNode.className='lg no'">`:''}<em><b>Kindred</b><i>Hydro</i></em></span><span>Hydrogeologic consulting</span></div>
+<h1>${esc(title)}</h1><p>Rainfall and flow analysis summary · Rock Creek at Highway 516 near Ravensdale (USGS 12118400) · ${esc(new Date().toLocaleDateString())}</p>
+<p>This analysis asks whether Rock Creek only reaches high flows once enough rain has fallen to fill groundwater storage. Each storm is the wettest ${P.W}-day rain total, paired with the peak daily flow at USGS 12118400 from the day before to two days after.</p>
+<h2>Inputs</h2><table>${tr('Rain before the storm, measured over',esc(ANTE[P.AN]||P.AN))}${tr('Rain before the storm, threshold',esc(P.thr)+' in')}${tr('Storm rain window',P.W+(P.W===1?' day':' days'))}${tr('Smallest storm counted',esc(P.minp)+' in')}${tr('High flow',esc(P.hq)+' cfs')}${tr('Storms counted',I.wet?'November to March only':'All months')}</table>
+<h2>Data</h2><table>${tr('Period analysed',`${esc(R.data.first)} to ${esc(R.data.through)}`)}${tr('Days with flow',Number(R.data.flow_days).toLocaleString())}${tr('Days with rain',Number(R.data.rain_days).toLocaleString())}</table>
+<p class="note">Rain is the daily average of the gauges that reported each day: the USGS Flow and Rain Gauge (from 2003), Ravensdale Weather (King County RAV_WS, from Dec 2023), and the Maple Valley Rain Gauge and Black Diamond Rain Gauge (CoCoRaHS WA-KG-298 and WA-KG-328, from 2022, each morning reading assigned to the day before). Rain before the storm is the total from October 1, or over the previous 30, 60 or 90 days, up to the start of the storm window; days with no rain data count as zero. Flow is USGS daily mean discharge. Values USGS has not yet approved are provisional.</p>
+<h2>Results</h2><div class="figs">${keyFigs(P).map(([b,s])=>`<div><b>${esc(b)}</b><small>${esc(s)}</small></div>`).join('')}</div>
+<table style="margin-top:16px"><tr><th></th><th class="n">After ${esc(P.thr)} in</th><th class="n">Before ${esc(P.thr)} in</th></tr>${sumRows}</table>
+<h2>Storm rain against peak flow</h2>${imgs[0]?`<img class="fig" src="${imgs[0]}" alt="Storm rain against peak flow">`:'<p class="note">The chart could not be drawn.</p>'}<p class="note">Blue storms came after the rain before the storm had passed the threshold; orange storms came before. The lines are straight-line fits for each group. The dashed line is the high-flow level.</p>
+<h2>Rain before the storm against peak flow</h2>${imgs[1]?`<img class="fig" src="${imgs[1]}" alt="Rain before the storm against peak flow">`:'<p class="note">The chart could not be drawn.</p>'}<p class="note">Larger markers are bigger storms. The vertical line is the threshold.</p>
+<h2>Storms <small>(${ev.length}, largest peak first)</small></h2><table class="st"><tr>${stormHead(P).map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${stormRows(P).map(r=>'<tr>'+r.map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('')}</table>
+<div class="kf">Prepared with the Ravens Corner rainfall and flow analysis · kindredhydro.com</div></body></html>`;
+    download(slug(S.name)+'-summary.html',html,'text/html');toast('Saved '+slug(S.name)+'-summary.html');
+  }catch(e){toast('The report could not be made: '+e.message)}finally{btn.disabled=false}
+};
+
+// ---------- Start ----------
+writeInputs();
+if(S.results){ev=unpack(S.results);if(ev.length)render()}
+setStatus('Downloading flow and rainfall since October 2003…');
 (async()=>{try{
   const end=new Date().toISOString().slice(0,10);
   const q=(p,s)=>`${API}?monitoring_location_id=USGS-12118400&parameter_code=${p}&statistic_id=${s}&time=2003-10-01/${end}&skipGeometry=true&properties=time,value&limit=50000&f=json`;
@@ -170,10 +274,10 @@ $('csv').onclick=()=>{const t='storm_start,storm_end,rain_in,wy_rain_before_in,r
   [c1,c2].forEach(t=>{if(!t)return;const L=t.trim().split(/\r?\n/);const h=L.shift().split(',').map(x=>x.trim());const io=h.indexOf('ObservationDate'),ia=h.indexOf('TotalPrecipAmt');
     L.forEach(l=>{const c=l.split(',').map(x=>x.trim());let a=c[ia];if(a==='T')a='0';a=parseFloat(a);if(isNaN(a)||a<0)return;add(addDays(c[io],-1),a)})});
   const days=[];for(let d='2003-10-01';d<=end;d=addDays(d,1))days.push(d);
-  D=days.map(d=>{const v=R.get(d);return{d,q:Q.has(d)?Q.get(d):null,p:v?v.reduce((a,b)=>a+b,0)/v.length:null}});
-  $('status').textContent=`${Q.size.toLocaleString()} days of flow and ${R.size.toLocaleString()} days of rain, October 2003 to ${end}.`;
-  analyse();
-}catch(e){$('status').textContent='Could not load the data: '+e.message;$('status').className='err'}})();
+  Dall=days.map(d=>{const v=R.get(d);return{d,q:Q.has(d)?Q.get(d):null,p:v?v.reduce((a,b)=>a+b,0)/v.length:null}});
+  loadMsg=`${Q.size.toLocaleString()} days of flow and ${R.size.toLocaleString()} days of rain, October 2003 to ${end}.`;
+  clip();analyse();setStatus();
+}catch(e){const st=$('status');st.textContent='Could not load the data: '+e.message+(S.results&&ev.length?' Showing the results saved in this project.':'');st.className='err'}})();
 }
 </script>
 </body>
