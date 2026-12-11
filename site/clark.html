@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ravens Corner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a field hydrologist's working tool, plain and exact.
+IDEA: a gauge record sheet: rainfall hanging from the top, the hydrograph below.
+PICTURE: the combined hyetograph and hydrograph, full width.
+COLOUR and TYPE: deep river green header, white below; rain in blue, flow in green-black, coral for errors. Inter Tight + Inter.
+LAYOUT: controls band, chart, figure row, water-year table, data preview.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1715);--ink:light-dark(#14201d,#e7efec);--mute:light-dark(#5a6966,#9db0ab);--line:light-dark(#dfe6e4,#26332f);--hd:#00463c;--hdink:#ffffff;--lime:#e6f5c8;--rain:light-dark(#2f6fd6,#79a8f5);--flow:light-dark(#0a5c4f,#7fd6c2);--bad:#ff6f59;--panel:light-dark(#f4f7f6,#16211e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--hd);color:var(--hdink)}
+h1{font:700 clamp(28px,4vw,44px)/1.05 "Inter Tight",Inter,sans-serif;margin:0 0 6px;text-wrap:balance}
+h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
+.sub{color:var(--lime);margin:0;max-width:70ch}
+.sub a{color:var(--lime)}
+nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:14px;font-size:14px}
+nav a{color:var(--lime)}nav a[aria-current]{color:#fff;font-weight:600;text-decoration:none}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px 16px;margin-top:22px;align-items:end}
+label{display:block;font-size:13px;color:var(--lime);margin-bottom:4px}
+input,select,button{font:inherit;font-size:16px;min-height:44px;border-radius:6px;border:1px solid #2f6b61;padding:8px 10px;width:100%;background:#fff;color:#14201d}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+button{cursor:pointer;font-weight:600}
+.go{background:var(--lime);border-color:var(--lime);color:#00463c}
+.go:disabled{opacity:.6;cursor:progress}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.presets button{width:auto;min-height:36px;padding:4px 12px;background:transparent;color:var(--hdink);border-color:#4f8a80;font-weight:500;font-size:14px}
+#status{margin-top:14px;min-height:1.5em;color:var(--lime);font-size:15px}
+#status.err{color:#ffb4a8}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.figs div{padding:14px 16px;border-inline-end:1px solid var(--line)}
+.figs div:last-child{border:0}
+.figs b{display:block;font:700 clamp(22px,3vw,30px)/1.1 "Inter Tight",sans-serif;white-space:nowrap}
+.figs span{font-size:13px;color:var(--mute)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}
+.tools button,.tools label{width:auto;min-height:40px;font-size:15px}
+.tools button{background:var(--panel);color:var(--ink);border-color:var(--line)}
+.tools label{color:var(--ink);display:flex;gap:6px;align-items:center;margin:0}
+.tools input{width:auto;min-height:auto}
+#chart{width:100%;height:clamp(420px,62vh,640px)}
+.empty{display:grid;place-items:center;height:100%;color:var(--mute);background:var(--panel);border-radius:8px;text-align:center;padding:20px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:600;color:var(--mute);position:sticky;top:0;background:var(--bg)}
+th:first-child,td:first-child{text-align:left}
+.scroll{overflow:auto;max-height:460px;border:1px solid var(--line);border-radius:8px}
+.note{font-size:13px;color:var(--mute);max-width:80ch}
+.prov{color:var(--bad)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+details{margin-top:10px}
+summary{cursor:pointer;color:var(--lime);font-size:14px}
+</style>
+<style>#ann,#mon{width:100%;height:clamp(360px,50vh,520px)}.cat{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:0;font-size:15px}dt{font-weight:600}dd{margin:0}.srcs li{margin-bottom:4px}</style>
+<style>#hydro,#bars,#months,#rainq{width:100%;height:clamp(380px,55vh,560px)}.seg{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}.seg button{width:auto;min-height:36px;padding:4px 12px;background:var(--panel);color:var(--ink);border-color:var(--line);font-size:14px}.seg button[aria-pressed=true]{background:var(--hd);color:#fff;border-color:var(--hd)}</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <nav><a href="./">Map</a><a href="flow.html">Rock Creek Flow and Rainfall</a><a href="annual.html">Annual and Monthly Flow Summary</a><a href="rain.html">Rainfall</a><a href="highflow.html">Rainfall and Flow Analysis</a><a href="recharge.html">Groundwater Recharge</a><a href="geology.html">Geology Map</a><a href="clark.html" aria-current="page">Clark Springs</a></nav>
+  <h1>Clark Springs diversion</h1>
+  <p class="sub">The City of Kent's Clark Springs water supply takes groundwater and Rock Creek water just upstream of the USGS Flow and Rain Gauge (USGS 12118400), so every flow on this site is measured after the diversion. This page gathers what is published about the system and the known and estimated water taken from the Rock Creek basin each year since 1956.</p>
+</div></header>
+<main>
+<section class="band"><div class="wrap">
+  <div class="figs" id="figs"></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap cols">
+  <div>
+    <h2>The system</h2>
+    <dl>
+      <dt>Owner</dt><dd>City of Kent. Its largest source, supplying up to about 60% of the City's water.</dd>
+      <dt>Location</dt><dd>South of SE Kent-Kangley Road, east of Maple Valley, on about 320 acres in the S&frac12; of Section 26, T22N R6E. The property covers the lower 2.6 miles of Rock Creek; the withdrawal is at river mile 1.94, and the USGS gauge (a Parshall flume) is just downstream, above Kent-Kangley Road. See the <a href="./">Map</a>.</dd>
+      <dt>Facilities</dt><dd>An infiltration gallery (trench) laid under Rock Creek and a collector, built in 1957. Three wells drilled in 1969 and rehabilitated in 1985. Water flows by gravity to Kent; the transmission main carries up to 8.2 cfs.</dd>
+      <dt>Water rights</dt><dd>Surface right SWC 7232 (1931) on Rock Creek; groundwater right GWC 3107-A (1957), 2,250 gpm and 1,350 acre-ft a year from the gallery; groundwater right GWC 7660-A (1969) for the wells. Combined: 5,400 gpm and 8,710 acre-ft a year. Up to 12 cfs is permitted.</dd>
+      <dt>Limits</dt><dd>Under the 2011 Rock Creek Habitat Conservation Plan, gallery and surface-right withdrawals are capped at 4,950 acre-ft a year (6.8 cfs). When the wells run, Rock Creek at Kent-Kangley Road must carry at least 15 cfs from November through April, falling to 2 cfs by July 1 and staying at 2 cfs through October.</dd>
+      <dt>Augmentation</dt><dd>Since 1997, a well system can pump up to about 2 cfs into Rock Creek in October to December, when the creek drops below about 3 cfs during salmon spawning.</dd>
+      <dt>Effect on low flow</dt><dd>Mean annual 7-day low flow at the gauge was 4.7 cfs before 1966 (withdrawals 0 to 0.5 cfs) and 1.6 cfs in 2001 to 2009. King County dates the drop to 1965.</dd>
+    </dl>
+  </div>
+  <div>
+    <h2>2016 by month</h2>
+    <p class="note">Water supplied by Clark Springs in each month of 2016, read from Chart 4-5 of the Kent Water System Plan (2019) and scaled so the year adds up to the 1,146.2 million gallons in its Table 4-4. Readings are good to about ±2 million gallons.</p>
+    <div id="mon"></div>
+  </div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Annual diversion since 1956</h2>
+  <p class="note">Calendar years. <span class="cat" style="background:var(--c1)"></span><b>Known</b>: annual production reported by Kent (2011 to 2016). <span class="cat" style="background:var(--c2)"></span><b>Documented average</b>: NOAA Fisheries gives a 6.2 cfs average and a 4.9 to 7.6 cfs range for 1986 to 1997, but not the individual years. <span class="cat" style="background:var(--c3)"></span><b>Estimated</b>: no published figure; the whiskers show the likely range. Before 1966, withdrawals were 0 to 0.5 cfs, so 0.25 cfs is used. For 1966 to 1985, the 1986 to 1997 average is assumed, since the low-flow drop at the gauge starts in 1965 and the wells were built in 1969. For 1998 to 2010, the 1986 to 1997 average, capped by the 4,950 acre-ft a year limit. For 2017 on, the 2011 to 2016 average.</p>
+  <div id="ann"></div>
+  <div class="scroll" style="margin-top:12px"><table id="tbl"></table></div>
+  <p class="note">No published copy of Kent's 2009 or 2011 Water System Plan with production tables was found online; the 2011 plan's attachment on King County's legislation site is an empty file. Annual figures for 1957 to 2010 and 2017 on would replace the estimates here. 1 cfs for a year = 724 acre-ft; 1 million gallons = 3.069 acre-ft.</p>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Sources</h2>
+  <ul class="note srcs">
+    <li>City of Kent Water System Plan (2019): <a href="https://www.kentwa.gov/home/showpublisheddocument/15168/637327532042500000">Chapter 2, System Description</a>; <a href="https://kentwa.gov/home/showpublisheddocument/15172/637327532049130000">Chapter 4, Water Demands</a> (Table 4-4 and Chart 4-5); <a href="https://kentwa.gov/home/showpublisheddocument/15176/637327532054870000">Chapter 6, Water Source and Quality</a>.</li>
+    <li>NOAA Fisheries, <a href="https://media.fisheries.noaa.gov/dam-migration/kent-biop.pdf">Biological Opinion for the City of Kent Rock Creek Watershed Habitat Conservation Plan</a> (2011).</li>
+    <li>King County, <a href="https://your.kingcounty.gov/dnrp/library/2009/kcr2173.pdf">Identification of Streams Likely to Benefit from Additional Water Inputs</a> (2009).</li>
+    <li>Section outline: BLM Public Land Survey System (CadNSDI).</li>
+  </ul>
+</div></section>
+</main>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const dark=matchMedia('(prefers-color-scheme: dark)').matches;
+const ink=dark?'#efefef':'#191919',mute=dark?'#9c9c9c':'#666666',grid=dark?'#2a2a2a':'#e6e6e6';
+const COL={known:dark?'#338ced':'#257de0',doc:dark?'#00a888':'#0a8f72',est:dark?'#6b6b6b':'#b3b3b3'};
+document.documentElement.style.setProperty('--c1',COL.known);document.documentElement.style.setProperty('--c2',COL.doc);document.documentElement.style.setProperty('--c3',COL.est);
+const AF=3.06889,CFS=724;
+const KNOWN={2011:1375.9,2012:1340.8,2013:1297.8,2014:1347.3,2015:1188.3,2016:1146.2};
+const kAvg=Object.values(KNOWN).reduce((a,b)=>a+b,0)/6*AF;
+const thisYear=new Date().getFullYear();
+const Y=[];for(let y=1956;y<thisYear;y++){
+  if(KNOWN[y])Y.push({y,af:KNOWN[y]*AF,mg:KNOWN[y],cat:'known',lo:null,hi:null,how:'Kent Water System Plan (2019), Table 4-4'});
+  else if(y<1966)Y.push({y,af:0.25*CFS,cat:'est',lo:0,hi:0.5*CFS,how:'0 to 0.5 cfs before 1966 (NOAA Fisheries); midpoint used'});
+  else if(y<1986)Y.push({y,af:6.2*CFS,cat:'est',lo:4.9*CFS,hi:7.6*CFS,how:'Assumed equal to the 1986 to 1997 average'});
+  else if(y<=1997)Y.push({y,af:6.2*CFS,cat:'doc',lo:4.9*CFS,hi:7.6*CFS,how:'1986 to 1997 average, 6.2 cfs (range 4.9 to 7.6 cfs), NOAA Fisheries'});
+  else if(y<2011)Y.push({y,af:Math.min(6.2*CFS,4950),cat:'est',lo:4.9*CFS,hi:4950,how:'1986 to 1997 average, within the 4,950 acre-ft a year limit'});
+  else Y.push({y,af:kAvg,cat:'est',lo:Math.min(...Object.values(KNOWN))*AF,hi:4950,how:'2011 to 2016 average'});
+}
+const NAME={known:'Known',doc:'Documented average',est:'Estimated'};
+const cfg={responsive:true,displaylogo:false};
+const lay=(yt,extra)=>Object.assign({margin:{l:64,r:16,t:10,b:44},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,system-ui,sans-serif',color:ink,size:13},
+  legend:{orientation:'h',y:-0.14,font:{color:ink}},hovermode:'closest',bargap:.15,
+  xaxis:{gridcolor:grid,zeroline:false,tickfont:{color:mute}},yaxis:{gridcolor:grid,zeroline:false,tickfont:{color:mute},rangemode:'tozero',tickformat:',.0f',title:{text:yt,font:{color:mute}}}},extra||{});
+const f0=v=>Math.round(v).toLocaleString();
+Plotly.newPlot($('ann'),['known','doc','est'].map(c=>{const r=Y.filter(o=>o.cat===c);return{x:r.map(o=>o.y),y:r.map(o=>o.af),name:NAME[c],type:'bar',marker:{color:COL[c]},
+  error_y:{type:'data',symmetric:false,array:r.map(o=>o.hi==null?0:o.hi-o.af),arrayminus:r.map(o=>o.lo==null?0:o.af-o.lo),color:mute,thickness:1,width:0,visible:c!=='known'},
+  customdata:r.map(o=>[o.af/CFS,o.lo==null?'':` (range ${f0(o.lo)} to ${f0(o.hi)})`,o.how]),
+  hovertemplate:'%{x}: %{y:,.0f} acre-ft%{customdata[1]}<br>%{customdata[0]:.1f} cfs average<br>%{customdata[2]}<extra>'+NAME[c]+'</extra>'}}),lay('Water taken (acre-ft a year)'),cfg);
+const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],MG=[94.8,103.4,102.5,90.2,112.1,104.3,101.2,110.3,85.7,75.7,82.6,83.5],DAYS=[31,29,31,30,31,30,31,31,30,31,30,31];
+const cfsM=MG.map((v,i)=>v*1e6/7.48052/(DAYS[i]*86400));
+Plotly.newPlot($('mon'),[{x:M,y:MG,type:'bar',marker:{color:COL.known},customdata:MG.map((v,i)=>[v*AF,cfsM[i]]),
+  hovertemplate:'%{x} 2016: %{y:.1f} million gallons<br>%{customdata[0]:,.0f} acre-ft, %{customdata[1]:.1f} cfs average<extra></extra>'}],
+  lay('Million gallons',{showlegend:false}),cfg);
+const tot=Y.reduce((a,o)=>a+o.af,0);
+$('figs').innerHTML=`<div><b>${f0(kAvg)} acre-ft</b><span>Average a year, 2011 to 2016 (${(kAvg/CFS).toFixed(1)} cfs)</span></div><div><b>6.2 cfs</b><span>Average, 1986 to 1997 (about ${f0(6.2*CFS)} acre-ft a year)</span></div><div><b>0 to 0.5 cfs</b><span>Before 1966</span></div><div><b>${(tot/1e3).toFixed(0)},000 acre-ft</b><span>Estimated total, 1956 to ${thisYear-1}</span></div>`;
+$('tbl').innerHTML='<tr><th>Year</th><th>Acre-ft</th><th>Average cfs</th><th>Range (acre-ft)</th><th>Basis</th><th style="text-align:left">Source or method</th></tr>'+
+  Y.slice().reverse().map(o=>`<tr><td>${o.y}</td><td>${f0(o.af)}</td><td>${(o.af/CFS).toFixed(1)}</td><td>${o.lo==null?(o.mg?o.mg.toFixed(1)+' MG':''):f0(o.lo)+' to '+f0(o.hi)}</td><td><span class="cat" style="background:${COL[o.cat]}"></span>${NAME[o.cat]}</td><td style="text-align:left">${o.how}</td></tr>`).join('');
+}
+</script>
+</body>
+</html>
