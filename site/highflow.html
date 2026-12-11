@@ -103,11 +103,12 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
   <h2>Storms</h2>
   <div class="tools"><button type="button" id="csv">Download CSV</button></div>
   <div class="scroll"><table id="tbl"></table></div>
-  <p class="note">Rain is the daily average of the gauges that reported each day: the USGS Flow and Rain Gauge (from 2003), Ravensdale Weather (King County RAV_WS, from Dec 2023), and the Maple Valley Rain Gauge and Black Diamond Rain Gauge (CoCoRaHS WA-KG-298 and WA-KG-328, from 2022, each morning reading assigned to the day before). Rain before the storm is the total from October 1, or over the previous 30, 60 or 90 days, up to the start of the storm window; days with no rain data count as zero, and the table shows how many were missing. Flow is USGS daily mean discharge.</p>
+  <p class="note">Rain is the daily average of the gauges that reported each day: the USGS Flow and Rain Gauge (from 2003), Ravensdale Weather (King County RAV_WS, from Dec 2023), and the Maple Valley Rain Gauge and Black Diamond Rain Gauge (CoCoRaHS WA-KG-298 and WA-KG-328, from 2022, each morning reading assigned to the day before). Days when none of them reported are filled from the NOAA Landsburg gauge (2.5 mi away; Auburn 8.2 SE, CoCoRaHS WA-KG-70, or Palmer 3 ESE on the few days Landsburg has no reading), scaled to the USGS gauge by their WY2004 to WY2016 ratio (Landsburg × 0.79). Rain before the storm is the total from October 1, or over the previous 30, 60 or 90 days, up to the start of the storm window; days still without rain data count as zero, and the table shows how many were missing. Flow is USGS daily mean discharge.</p>
 </div></section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="rainfill.js"></script>
 <script>
 {
 const API='https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily/items';
@@ -247,7 +248,7 @@ $('preport').onclick=async()=>{
 <p>This analysis asks whether Rock Creek only reaches high flows once enough rain has fallen to fill groundwater storage. Each storm is the wettest ${P.W}-day rain total, paired with the peak daily flow at USGS 12118400 from the day before to two days after.</p>
 <h2>Inputs</h2><table>${tr('Rain before the storm, measured over',esc(ANTE[P.AN]||P.AN))}${tr('Rain before the storm, threshold',esc(P.thr)+' in')}${tr('Storm rain window',P.W+(P.W===1?' day':' days'))}${tr('Smallest storm counted',esc(P.minp)+' in')}${tr('High flow',esc(P.hq)+' cfs')}${tr('Storms counted',I.wet?'November to March only':'All months')}</table>
 <h2>Data</h2><table>${tr('Period analysed',`${esc(R.data.first)} to ${esc(R.data.through)}`)}${tr('Days with flow',Number(R.data.flow_days).toLocaleString())}${tr('Days with rain',Number(R.data.rain_days).toLocaleString())}</table>
-<p class="note">Rain is the daily average of the gauges that reported each day: the USGS Flow and Rain Gauge (from 2003), Ravensdale Weather (King County RAV_WS, from Dec 2023), and the Maple Valley Rain Gauge and Black Diamond Rain Gauge (CoCoRaHS WA-KG-298 and WA-KG-328, from 2022, each morning reading assigned to the day before). Rain before the storm is the total from October 1, or over the previous 30, 60 or 90 days, up to the start of the storm window; days with no rain data count as zero. Flow is USGS daily mean discharge. Values USGS has not yet approved are provisional.</p>
+<p class="note">Rain is the daily average of the gauges that reported each day: the USGS Flow and Rain Gauge (from 2003), Ravensdale Weather (King County RAV_WS, from Dec 2023), and the Maple Valley Rain Gauge and Black Diamond Rain Gauge (CoCoRaHS WA-KG-298 and WA-KG-328, from 2022, each morning reading assigned to the day before). Days when none of them reported are filled from the NOAA Landsburg gauge (2.5 mi away; Auburn 8.2 SE, CoCoRaHS WA-KG-70, or Palmer 3 ESE on the few days Landsburg has no reading), scaled to the USGS gauge by their WY2004 to WY2016 ratio (Landsburg × 0.79). Rain before the storm is the total from October 1, or over the previous 30, 60 or 90 days, up to the start of the storm window; days still without rain data count as zero. Flow is USGS daily mean discharge. Values USGS has not yet approved are provisional.</p>
 <h2>Results</h2><div class="figs">${keyFigs(P).map(([b,s])=>`<div><b>${esc(b)}</b><small>${esc(s)}</small></div>`).join('')}</div>
 <table style="margin-top:16px"><tr><th></th><th class="n">After ${esc(P.thr)} in</th><th class="n">Before ${esc(P.thr)} in</th></tr>${sumRows}</table>
 <h2>Storm rain against peak flow</h2>${imgs[0]?`<img class="fig" src="${imgs[0]}" alt="Storm rain against peak flow">`:'<p class="note">The chart could not be drawn.</p>'}<p class="note">Blue storms came after the rain before the storm had passed the threshold; orange storms came before. The lines are straight-line fits for each group. The dashed line is the high-flow level.</p>
@@ -266,7 +267,7 @@ setStatus('Downloading flow and rainfall since October 2003…');
   const end=new Date().toISOString().slice(0,10);
   const q=(p,s)=>`${API}?monitoring_location_id=USGS-12118400&parameter_code=${p}&statistic_id=${s}&time=2003-10-01/${end}&skipGeometry=true&properties=time,value&limit=50000&f=json`;
   const coco=st=>fetch(`${COCO}&Station=${st}&StartDate=10/1/2021&EndDate=${+end.slice(5,7)}/${+end.slice(8,10)}/${end.slice(0,4)}`).then(r=>r.ok?r.text():'').catch(()=>'');
-  const [Qf,Pf,rav,c1,c2]=await Promise.all([getAll(q('00060','00003')),getAll(q('00045','00006')),fetch('data/rav_ws_daily.csv').then(r=>r.ok?r.text():'').catch(()=>''),coco('WA-KG-298'),coco('WA-KG-328')]);
+  const [Qf,Pf,rav,c1,c2,F]=await Promise.all([getAll(q('00060','00003')),getAll(q('00045','00006')),fetch('data/rav_ws_daily.csv').then(r=>r.ok?r.text():'').catch(()=>''),coco('WA-KG-298'),coco('WA-KG-328'),window.RainFill?RainFill.load('2003-10-01',end).catch(()=>null):null]);
   const Q=new Map(Qf.filter(f=>f.properties.value!=null).map(f=>[f.properties.time.slice(0,10),+f.properties.value]));
   const R=new Map();const add=(d,v)=>{(R.get(d)||R.set(d,[]).get(d)).push(v)};
   Pf.forEach(f=>{if(f.properties.value!=null)add(f.properties.time.slice(0,10),+f.properties.value)});
@@ -274,8 +275,8 @@ setStatus('Downloading flow and rainfall since October 2003…');
   [c1,c2].forEach(t=>{if(!t)return;const L=t.trim().split(/\r?\n/);const h=L.shift().split(',').map(x=>x.trim());const io=h.indexOf('ObservationDate'),ia=h.indexOf('TotalPrecipAmt');
     L.forEach(l=>{const c=l.split(',').map(x=>x.trim());let a=c[ia];if(a==='T')a='0';a=parseFloat(a);if(isNaN(a)||a<0)return;add(addDays(c[io],-1),a)})});
   const days=[];for(let d='2003-10-01';d<=end;d=addDays(d,1))days.push(d);
-  Dall=days.map(d=>{const v=R.get(d);return{d,q:Q.has(d)?Q.get(d):null,p:v?v.reduce((a,b)=>a+b,0)/v.length:null}});
-  loadMsg=`${Q.size.toLocaleString()} days of flow and ${R.size.toLocaleString()} days of rain, October 2003 to ${end}.`;
+  let nFill=0;Dall=days.map(d=>{const v=R.get(d),f=!v&&F&&F.get(d);if(f)nFill++;return{d,q:Q.has(d)?Q.get(d):null,p:v?v.reduce((a,b)=>a+b,0)/v.length:f?f.v:null}});
+  loadMsg=`${Q.size.toLocaleString()} days of flow and ${R.size.toLocaleString()} days of rain, October 2003 to ${end}`+(F?`, plus ${nFill.toLocaleString()} days with no gauge filled from Landsburg (scaled).`:'. The Landsburg fill could not be downloaded, so days with no gauge count as zero.');
   clip();analyse();setStatus();
 }catch(e){const st=$('status');st.textContent='Could not load the data: '+e.message+(S.results&&ev.length?' Showing the results saved in this project.':'');st.className='err'}})();
 }

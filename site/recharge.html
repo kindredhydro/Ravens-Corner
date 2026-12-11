@@ -72,7 +72,7 @@ td small{color:var(--mute)}
 <header class="band"><div class="wrap">
   <nav><a href="./">Map</a><a href="flow.html">Rock Creek Flow and Rainfall</a><a href="annual.html">Annual and Monthly Flow Summary</a><a href="rain.html">Rainfall</a><a href="highflow.html">Rainfall and Flow Analysis</a><a href="recharge.html" aria-current="page">Groundwater Recharge</a><a href="geology.html">Geology Map</a></nav>
   <h1>Groundwater Recharge</h1>
-  <p class="sub">Estimated recharge from rainfall at the Ravens Corner site for each water year, using the average of the four rain gauges and the Rock Creek basin equation R = 0.605P − 8.56 (in), fitted to 17 water years of Rock Creek runoff over the 5,956-acre groundwater basin. Published USGS relations for the Puget Sound Lowland are kept for comparison. Annual runoff is the total Rock Creek flow past the USGS gauge (12118400) for each water year, in acre-feet. Rainfall and flow are downloaded live each time the page opens.</p>
+  <p class="sub">Estimated recharge from rainfall at the Ravens Corner site for each water year, using the average of the four rain gauges and the Rock Creek basin equation R = 0.609P − 7.76 (in), fitted to 23 water years of Rock Creek runoff over the 5,956-acre groundwater basin. Published USGS relations for the Puget Sound Lowland are kept for comparison. Annual runoff is the total Rock Creek flow past the USGS gauge (12118400) for each water year, in acre-feet. Rainfall and flow are downloaded live each time the page opens.</p>
   <div id="status" role="status" aria-live="polite"></div>
 </div></header>
 
@@ -81,7 +81,7 @@ td small{color:var(--mute)}
   <h2>Summary</h2>
   <div class="figs" id="figs"></div>
   <div class="memo" style="margin-top:18px">
-    <p><b>Basin equation.</b> Recharge R (in/yr) = 0.605 × P − 8.56, where P is water-year rainfall (in), averaged over the 5,956-acre groundwater basin (the hand-edited Rock Creek basin on the Map page). It is the least-squares fit of Rock Creek's annual runoff, as depth over that basin, against rainfall for the 17 water years used here (R² = 0.38), so it treats the creek's flow as the basin's discharged recharge. At median rainfall it gives about <b id="m-b">21</b> in/yr, or <b id="m-baf">10,000</b> acre-ft/yr. Rainfall below about 14 in would give no recharge.</p>
+    <p><b>Basin equation.</b> Recharge R (in/yr) = 0.609 × P − 7.76, where P is water-year rainfall (in), averaged over the 5,956-acre groundwater basin (the hand-edited Rock Creek basin on the Map page). It is the least-squares fit of Rock Creek's annual runoff, as depth over that basin, against rainfall for the 23 water years used here, with days no gauge reported filled from Landsburg (R² = 0.28), so it treats the creek's flow as the basin's discharged recharge. At median rainfall it gives about <b id="m-b">21</b> in/yr, or <b id="m-baf">10,000</b> acre-ft/yr. Rainfall below about 13 in would give no recharge.</p>
     <p>The form follows Bidlake and Payne (2001), whose forested-outwash equation R = 0.633P − 6.96 has nearly the same slope; the basin fit is about 1.6 in/yr lower at any rainfall. For comparison, published relations give about <b id="m-ow">31</b> in/yr on forested outwash and <b id="m-ti">18</b> in/yr on forested till at median rainfall. Rock Creek's median annual runoff is <b id="m-q">10,000</b> acre-ft (<span id="m-qin">20</span> in over the 5,956-acre basin).</p>
     <p>The equation is fixed at the fit made in December 2026 (water years 2004 to 2026); it is not refitted when new years are added. Before WY2023 only the USGS gauge has rainfall data, and in WY2026, the one year all four gauges reported, their average was about 10% above the USGS gauge alone, so earlier years may read low. Runoff also includes storm runoff and misses underflow and pumping, and storage carries over between years.</p>
   </div>
@@ -95,12 +95,12 @@ td small{color:var(--mute)}
   </div>
   <div class="figs" id="cfigs"></div>
   <div id="chart"><div class="empty">Downloading rainfall and flow…</div></div>
-  <p class="note">One point per water year (Oct 1 to Sep 30) that the Rainfall page counts in its annual median: water years missing 10 or more days from November to March, or 30 or more days in all, are left out. Rainfall is the four-gauge water-year average. The line is the least-squares fit, extended back to the rainfall at which it predicts zero annual runoff; divided by the 5,956-acre basin it is the basin recharge equation R = 0.605P − 8.56. r is the Pearson correlation coefficient and p its two-sided significance.</p>
+  <p class="note">One point per water year (Oct 1 to Sep 30) that the Rainfall page counts in its annual median: water years missing 10 or more days from November to March, or 30 or more days in all, are left out. Rainfall is the four-gauge water-year average. The line is the least-squares fit, extended back to the rainfall at which it predicts zero annual runoff; divided by the 5,956-acre basin it is the basin recharge equation R = 0.609P − 7.76. r is the Pearson correlation coefficient and p its two-sided significance.</p>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>Water-year table</h2>
-  <p class="note">Rainfall is the average of the gauges that reported each day (USGS Flow and Rain Gauge, Ravensdale Weather, Maple Valley Rain Gauge, Black Diamond Rain Gauge), as on the Rainfall page. Recharge is shown only for water years used in the analysis.</p>
+  <p class="note">Rainfall is the average of the gauges that reported each day (USGS Flow and Rain Gauge, Ravensdale Weather, Maple Valley Rain Gauge, Black Diamond Rain Gauge), as on the Rainfall page. Days when none of them reported are filled from the NOAA Landsburg gauge, scaled to the USGS gauge (Landsburg × 0.79; Auburn 8.2 SE, CoCoRaHS WA-KG-70, or Palmer 3 ESE on the few days Landsburg has no reading). Recharge is shown only for water years used in the analysis.</p>
   <div class="scroll"><table id="tab"></table></div>
 </div></section>
 
@@ -108,7 +108,7 @@ td small{color:var(--mute)}
   <h2>Methods</h2>
   <div class="scroll" style="max-height:none"><table id="mt"></table></div>
   <ul style="margin-top:14px">
-    <li><b>Rock Creek basin fit:</b> R = 0.605P − 8.56 (in), the least-squares fit of Rock Creek annual runoff (USGS 12118400) as depth over the 5,956-acre groundwater basin against four-gauge water-year rainfall, 17 water years (WY2004 to WY2026), R² = 0.38. Recharge volume is R × 5,956 acres.</li>
+    <li><b>Rock Creek basin fit:</b> R = 0.609P − 7.76 (in), the least-squares fit of Rock Creek annual runoff (USGS 12118400) as depth over the 5,956-acre groundwater basin against four-gauge water-year rainfall with the Landsburg fill, 23 water years (WY2004 to WY2026), R² = 0.28. Recharge volume is R × 5,956 acres.</li>
     <li><b>Low:</b> Bidlake and Payne (2001), Table 4, recharge equations for forest on outwash and for till, from a daily water-balance model on the Kitsap Peninsula.</li>
     <li><b>Central:</b> Vaccaro and others (1997), mean recharge across the Puget Sound Lowland: about 63% of rainfall on coarse-grained (outwash) deposits and 36% on fine-grained (till) deposits.</li>
     <li><b>High:</b> Turney and others (1995), east King County: 69% (outwash) and 44% (till) of rainfall at 60 in and above. The share falls at lower rainfall, so these are upper bounds here.</li>
@@ -126,19 +126,20 @@ td small{color:var(--mute)}
     <li>Vaccaro, J.J., Woodward, D.G., Gannett, M.W., Jones, M.A., Collins, C.A., Caldwell, R.R., and Hansen, A.J., 1997, Summary of the Puget-Willamette Lowland regional aquifer-system analysis, Washington, Oregon, and British Columbia: U.S. Geological Survey Open-File Report 96-353, 49 p. <a href="https://doi.org/10.3133/ofr96353">doi.org/10.3133/ofr96353</a></li>
     <li>Vaccaro, J.J., Hansen, A.J., Jr., and Jones, M.A., 1998, Hydrogeologic framework of the Puget Sound aquifer system, Washington and British Columbia: U.S. Geological Survey Professional Paper 1424-D, 77 p. <a href="https://doi.org/10.3133/pp1424D">doi.org/10.3133/pp1424D</a></li>
     <li>Woodward, D.G., Packard, F.A., Dion, N.P., and Sumioka, S.S., 1995, Occurrence and quality of ground water in southwestern King County, Washington: U.S. Geological Survey Water-Resources Investigations Report 92-4098, 69 p. <a href="https://doi.org/10.3133/wri924098">doi.org/10.3133/wri924098</a></li>
-    <li>Rainfall and flow: USGS Water Data API (<a href="https://api.waterdata.usgs.gov/">api.waterdata.usgs.gov</a>), site 12118400; King County Hydrologic Information Center, <a href="https://green2.kingcounty.gov/hydrology/GaugeSite.aspx?G_ID=2279">Ravensdale weather station RAV_WS</a>; CoCoRaHS stations <a href="https://dex.cocorahs.org/stations/WA-KG-298">WA-KG-298</a> and <a href="https://dex.cocorahs.org/stations/WA-KG-328">WA-KG-328</a>.</li>
+    <li>Rainfall and flow: USGS Water Data API (<a href="https://api.waterdata.usgs.gov/">api.waterdata.usgs.gov</a>), site 12118400; King County Hydrologic Information Center, <a href="https://green2.kingcounty.gov/hydrology/GaugeSite.aspx?G_ID=2279">Ravensdale weather station RAV_WS</a>; CoCoRaHS stations <a href="https://dex.cocorahs.org/stations/WA-KG-298">WA-KG-298</a> and <a href="https://dex.cocorahs.org/stations/WA-KG-328">WA-KG-328</a>; NOAA NCEI daily summaries (<a href="https://www.ncei.noaa.gov/access/services/data/v1">GHCN-Daily</a>) for Landsburg USC00454486, Auburn 8.2 SE US1WAKG0070 and Palmer 3 ESE USC00456295, used to fill days with no gauge.</li>
   </ol>
 </div></section>
 </main>
 
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="rainfill.js"></script>
 <script>
 {
 const API='https://api.waterdata.usgs.gov/ogcapi/v1/collections/';
 const SITE='12118400',GWA=5956,START='2003-10-01',COCOS=['WA-KG-298','WA-KG-328'];
 const COCO='https://data.cocorahs.org/export/exportreports.aspx?dtf=1&Format=CSV&ReportDateType=reportdate&TimesInGMT=False';
 const M=[
-  {id:'basin',name:'Rock Creek basin fit (R = 0.605P − 8.56)',a:0.605,b:-8.56},
+  {id:'basin',name:'Rock Creek basin fit (R = 0.609P − 7.76)',a:0.609,b:-7.76},
   {id:'ow-lo',name:'Outwash, low (Bidlake and Payne)',a:0.633,b:-6.96},
   {id:'ow-c',name:'Outwash, central (Vaccaro, 63%)',a:0.63,b:0},
   {id:'ow-hi',name:'Outwash, high (Turney, 69%)',a:0.69,b:0},
@@ -179,22 +180,24 @@ let Y=[],used=[];
 async function run(){
   const e=ymd(new Date()),s=START;status('Downloading rainfall from four gauges and Rock Creek flow…');
   const names=['USGS Flow and Rain Gauge','Ravensdale Weather','Maple Valley Rain Gauge','Black Diamond Rain Gauge'];
-  const [flowR,...rainR]=await Promise.allSettled([usgsDaily('00060','00003',s,e),usgsDaily('00045','00006',s,e),kcRav(s,e),...COCOS.map(c=>coco(c,s,e))]);
+  const [flowR,fillR,...rainR]=await Promise.allSettled([usgsDaily('00060','00003',s,e),window.RainFill?RainFill.load(s,e):Promise.reject(new Error('no fill')),usgsDaily('00045','00006',s,e),kcRav(s,e),...COCOS.map(c=>coco(c,s,e))]);
   if(flowR.status==='rejected')throw flowR.reason;
   const G=rainR.map((r,i)=>r.status==='fulfilled'?{name:names[i],d:r.value}:null).filter(Boolean);
   const failed=rainR.map((r,i)=>r.status==='rejected'?names[i]:null).filter(Boolean);
   if(!G.length)throw new Error('No rainfall could be downloaded.');
-  const flow=flowR.value,W=new Map();
+  const flow=flowR.value,F=fillR.status==='fulfilled'?fillR.value:null,W=new Map();let nFill=0;
+  if(!F)failed.push('Landsburg fill');
   for(let d=s;d<=e;d=addDays(d,1)){
     const w=wyOf(d),o=W.get(w)||W.set(w,{wy:w,p:0,n:0,in:0,wet:0,q:0,qn:0,g:new Set()}).get(w);o.in++;
     let t=0,n=0;G.forEach(x=>{if(x.d.has(d)){t+=x.d.get(d);n++;o.g.add(x.name)}});
+    if(!n&&F&&F.has(d)){const f=F.get(d);t=f.v;n=1;nFill++;o.fill=(o.fill||0)+1;o.g.add(f.src+' fill')}
     if(n){o.p+=t/n;o.n++;if([11,12,1,2,3].includes(+d.slice(5,7)))o.wet++}
     if(flow.has(d)){o.q+=flow.get(d);o.qn++}
   }
   Y=[...W.values()].map(o=>{const done=`${o.wy}-09-30`<=e,miss=wetLen(o.wy)-o.wet;
     return {...o,miss,done,qin:o.q*IN,qaf:o.q*AF,qfull:o.qn>=wyLen(o.wy)-5,use:done&&miss<10&&wyLen(o.wy)-o.n<30&&o.qn>=wyLen(o.wy)-5}});
   used=Y.filter(o=>o.use);
-  status(`Loaded ${G.map(x=>`${x.name}: ${x.d.size} days`).join(' · ')} · Rock Creek flow: ${flow.size} days${failed.length?' · Not available: '+failed.join(', '):''}`,failed.length>0);
+  status(`Loaded ${G.map(x=>`${x.name}: ${x.d.size} days`).join(' · ')} · Landsburg fill: ${nFill} days · Rock Creek flow: ${flow.size} days${failed.length?' · Not available: '+failed.join(', '):''}`,failed.length>0);
   draw();$('csv').disabled=false;
 }
 const rech=(m,p)=>m.a*p+m.b;
@@ -217,7 +220,7 @@ function draw(){
   const sR=stats(used.map(o=>o.p),used.map(o=>o.qaf));
   $('m-b').textContent=fmt(rech(B,mp),1);$('m-baf').textContent=fmtAF(rech(B,mp)*GWA/12);$('m-ow').textContent=fmt(rech(ow,mp),0);$('m-ti').textContent=fmt(rech(ti,mp),0);$('m-q').textContent=fmtAF(mqaf);$('m-qin').textContent=fmt(mq,0);
   $('figs').innerHTML=`<div><b>${fmt(mp,1)} in</b><span>Median water-year rainfall</span><span>${used.length} water years, average of the gauges</span></div>`+
-    `<div><b>${fmt(rech(B,mp),1)} in/yr</b><span>Basin recharge, R = 0.605P − 8.56</span><span>${fmtAF(rech(B,mp)*GWA/12)} acre-ft/yr over 5,956 acres</span></div>`+
+    `<div><b>${fmt(rech(B,mp),1)} in/yr</b><span>Basin recharge, R = 0.609P − 7.76</span><span>${fmtAF(rech(B,mp)*GWA/12)} acre-ft/yr over 5,956 acres</span></div>`+
     `<div><b>${fmt(rech(ow,mp),0)} in/yr</b><span>Forested outwash recharge (central)</span><span>${fmt(rech(Mx('ow-lo'),mp),0)} to ${fmt(rech(Mx('ow-hi'),mp),0)} in/yr across published methods</span></div>`+
     `<div><b>${fmt(rech(ti,mp),0)} in/yr</b><span>Forested till recharge (central)</span><span>${fmt(rech(Mx('ti-lo'),mp),0)} to ${fmt(rech(Mx('ti-hi'),mp),0)} in/yr across published methods</span></div>`+
     `<div><b>${fmtAF(mqaf)} acre-ft/yr</b><span>Median Rock Creek runoff</span><span>${fmt(mq,1)} in over the 5,956-acre basin, ${fmt(100*mq/mp,0)}% of median rainfall</span></div>`+
@@ -256,7 +259,7 @@ $('csv').addEventListener('click',()=>{
   const head=['Water year','Rain (in)','Rain days','Nov-Mar days missing','Used',...M.map(m=>m.name+' (in)'),'Basin recharge (acre-ft)','Runoff (acre-ft)','Runoff (in over 5,956-acre basin)','Gauges'];
   const rows=Y.map(o=>[o.wy,fmt(o.p,2),o.n,o.miss,o.use?'Yes':'No',...M.map(m=>o.use?fmt(rech(m,o.p),2):''),o.use?Math.round(rech(M[0],o.p)*GWA/12):'',Math.round(o.qaf),fmt(o.qin,2),[...o.g].join('; ')]);
   const c=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v;
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['# Ravens Corner recharge by water year. Sources: USGS Water Data API, King County RAV_WS, CoCoRaHS. Downloaded '+new Date().toLocaleString(),head.map(c).join(','),...rows.map(r=>r.map(c).join(','))].join('\r\n')],{type:'text/csv'}));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['# Ravens Corner recharge by water year. Sources: USGS Water Data API, King County RAV_WS, CoCoRaHS, NOAA NCEI (Landsburg fill, scaled x 0.79). Downloaded '+new Date().toLocaleString(),head.map(c).join(','),...rows.map(r=>r.map(c).join(','))].join('\r\n')],{type:'text/csv'}));
   a.download='ravens-corner-recharge-by-water-year.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)});
 run().catch(err=>{status((err.message||String(err))+(err instanceof TypeError?' Check your internet connection.':''),true);$('chart').innerHTML='<div class="empty">Data could not be downloaded.</div>'});
 }
