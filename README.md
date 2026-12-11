@@ -8,6 +8,11 @@ number works.
 
 * `site/index.html` is the map (home page) and `site/flow.html` is the flow and rainfall app. `site/recharge.html` estimates groundwater recharge by water year from the four-gauge rainfall and plots annual runoff against recharge. It runs in the browser and calls the USGS API directly,
   so there is no server or build step. It also works opened straight from disk.
+* `site/highflow.html` (Rainfall and Flow Analysis) has **New**, **Open**, **Save** and **Summary report** buttons, like the
+  Kindred Hydro infiltration workbook. Save writes a `.rainflow.json` project file with the inputs, the data period and
+  the results (summary and every storm). Open restores them and re-runs the analysis on data up to the saved date, so
+  the results match; *Use the latest data* extends it to today. The summary report downloads as an HTML file with the
+  inputs, results, both charts and the storm table. The current project is also kept in the browser automatically.
 * `.github/workflows/pages.yml` publishes `site/` to GitHub Pages on every push to `main`.
 
 ## Publish on GitHub Pages
