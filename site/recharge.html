@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ravens Corner</title>
-<meta name="claude:search" content="A page that estimates groundwater recharge at the Ravens Corner site for each water year from four-gauge average rainfall and published USGS recharge relations, and plots annual Rock Creek runoff against annual recharge with the correlation coefficient.">
+<meta name="claude:search" content="A page that estimates groundwater recharge at the Ravens Corner site for each water year from five-gauge average rainfall and published USGS recharge relations, and plots annual Rock Creek runoff against annual recharge with the correlation coefficient.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -72,7 +72,7 @@ td small{color:var(--mute)}
 <header class="band"><div class="wrap">
   <nav><a href="./">Map</a><a href="flow.html">Rock Creek Flow and Rainfall</a><a href="annual.html">Annual and Monthly Flow Summary</a><a href="rain.html">Rainfall</a><a href="highflow.html">Rainfall and Flow Analysis</a><a href="recharge.html" aria-current="page">Groundwater Recharge</a><a href="geology.html">Geology Map</a></nav>
   <h1>Groundwater Recharge</h1>
-  <p class="sub">Estimated recharge from rainfall at the Ravens Corner site for each water year, using the average of the four rain gauges and the Rock Creek basin equation R = 0.609P − 7.76 (in), fitted to 23 water years of Rock Creek runoff over the 5,956-acre groundwater basin. Published USGS relations for the Puget Sound Lowland are kept for comparison. Annual runoff is the total Rock Creek flow past the USGS gauge (12118400) for each water year, in acre-feet. Rainfall and flow are downloaded live each time the page opens.</p>
+  <p class="sub">Estimated recharge from rainfall at the Ravens Corner site for each water year, using the average of the five rain gauges and the Rock Creek basin equation R = 0.609P − 7.76 (in), fitted to 23 water years of Rock Creek runoff over the 5,956-acre groundwater basin. Published USGS relations for the Puget Sound Lowland are kept for comparison. Annual runoff is the total Rock Creek flow past the USGS gauge (12118400) for each water year, in acre-feet. Rainfall and flow are downloaded live each time the page opens.</p>
   <div id="status" role="status" aria-live="polite"></div>
 </div></header>
 
@@ -95,12 +95,12 @@ td small{color:var(--mute)}
   </div>
   <div class="figs" id="cfigs"></div>
   <div id="chart"><div class="empty">Downloading rainfall and flow…</div></div>
-  <p class="note">One point per water year (Oct 1 to Sep 30) that the Rainfall page counts in its annual median: water years missing 10 or more days from November to March, or 30 or more days in all, are left out. Rainfall is the four-gauge water-year average. The line is the least-squares fit, extended back to the rainfall at which it predicts zero annual runoff; divided by the 5,956-acre basin it is the basin recharge equation R = 0.609P − 7.76. r is the Pearson correlation coefficient and p its two-sided significance.</p>
+  <p class="note">One point per water year (Oct 1 to Sep 30) that the Rainfall page counts in its annual median: water years missing 10 or more days from November to March, or 30 or more days in all, are left out. Rainfall is the five-gauge water-year average. The line is the least-squares fit, extended back to the rainfall at which it predicts zero annual runoff; divided by the 5,956-acre basin it is the basin recharge equation R = 0.609P − 7.76. r is the Pearson correlation coefficient and p its two-sided significance.</p>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>Water-year table</h2>
-  <p class="note">Rainfall is the average of the gauges that reported each day (USGS Flow and Rain Gauge, Ravensdale Weather, Maple Valley Rain Gauge, Black Diamond Rain Gauge), as on the Rainfall page. Days when none of them reported are filled from the NOAA Landsburg gauge, scaled to the USGS gauge (Landsburg × 0.79; Auburn 8.2 SE, CoCoRaHS WA-KG-70, or Palmer 3 ESE on the few days Landsburg has no reading). Recharge is shown only for water years used in the analysis.</p>
+  <p class="note">Rainfall is the average of the gauges that reported each day (USGS Flow and Rain Gauge, Ravensdale Weather, Maple Valley Rain Gauge, Black Diamond Rain Gauge, and the NOAA Landsburg gauge (USC00454486, 2.5 mi away, from 2003 to Oct 2025) scaled to the USGS gauge by their WY2004 to WY2016 ratio (× 0.79)), as on the Rainfall page. Days when none of them reported are filled from Auburn 8.2 SE (CoCoRaHS WA-KG-70) or Palmer 3 ESE, scaled the same way. Recharge is shown only for water years used in the analysis.</p>
   <div class="scroll"><table id="tab"></table></div>
 </div></section>
 
@@ -108,7 +108,7 @@ td small{color:var(--mute)}
   <h2>Methods</h2>
   <div class="scroll" style="max-height:none"><table id="mt"></table></div>
   <ul style="margin-top:14px">
-    <li><b>Rock Creek basin fit:</b> R = 0.609P − 7.76 (in), the least-squares fit of Rock Creek annual runoff (USGS 12118400) as depth over the 5,956-acre groundwater basin against four-gauge water-year rainfall with the Landsburg fill, 23 water years (WY2004 to WY2026), R² = 0.28. Recharge volume is R × 5,956 acres.</li>
+    <li><b>Rock Creek basin fit:</b> R = 0.609P − 7.76 (in), the least-squares fit of Rock Creek annual runoff (USGS 12118400) as depth over the 5,956-acre groundwater basin against five-gauge water-year rainfall with the Landsburg fill, 23 water years (WY2004 to WY2026), R² = 0.28. Recharge volume is R × 5,956 acres.</li>
     <li><b>Low:</b> Bidlake and Payne (2001), Table 4, recharge equations for forest on outwash and for till, from a daily water-balance model on the Kitsap Peninsula.</li>
     <li><b>Central:</b> Vaccaro and others (1997), mean recharge across the Puget Sound Lowland: about 63% of rainfall on coarse-grained (outwash) deposits and 36% on fine-grained (till) deposits.</li>
     <li><b>High:</b> Turney and others (1995), east King County: 69% (outwash) and 44% (till) of rainfall at 60 in and above. The share falls at lower rainfall, so these are upper bounds here.</li>
@@ -178,11 +178,12 @@ async function coco(st,s,e){const r=await fetch(COCO+'&ReportType=Daily'+`&Stati
 
 let Y=[],used=[];
 async function run(){
-  const e=ymd(new Date()),s=START;status('Downloading rainfall from four gauges and Rock Creek flow…');
+  const e=ymd(new Date()),s=START;status('Downloading rainfall from five gauges and Rock Creek flow…');
   const names=['USGS Flow and Rain Gauge','Ravensdale Weather','Maple Valley Rain Gauge','Black Diamond Rain Gauge'];
   const [flowR,fillR,...rainR]=await Promise.allSettled([usgsDaily('00060','00003',s,e),window.RainFill?RainFill.load(s,e):Promise.reject(new Error('no fill')),usgsDaily('00045','00006',s,e),kcRav(s,e),...COCOS.map(c=>coco(c,s,e))]);
   if(flowR.status==='rejected')throw flowR.reason;
   const G=rainR.map((r,i)=>r.status==='fulfilled'?{name:names[i],d:r.value}:null).filter(Boolean);
+  if(fillR.status==='fulfilled'&&fillR.value.raw&&fillR.value.raw.USC00454486){const L=new Map();fillR.value.raw.USC00454486.forEach((v,d)=>L.set(d,+(v*0.791).toFixed(3)));G.push({name:'Landsburg × 0.79',d:L})}
   const failed=rainR.map((r,i)=>r.status==='rejected'?names[i]:null).filter(Boolean);
   if(!G.length)throw new Error('No rainfall could be downloaded.');
   const flow=flowR.value,F=fillR.status==='fulfilled'?fillR.value:null,W=new Map();let nFill=0;
@@ -197,7 +198,7 @@ async function run(){
   Y=[...W.values()].map(o=>{const done=`${o.wy}-09-30`<=e,miss=wetLen(o.wy)-o.wet;
     return {...o,miss,done,qin:o.q*IN,qaf:o.q*AF,qfull:o.qn>=wyLen(o.wy)-5,use:done&&miss<10&&wyLen(o.wy)-o.n<30&&o.qn>=wyLen(o.wy)-5}});
   used=Y.filter(o=>o.use);
-  status(`Loaded ${G.map(x=>`${x.name}: ${x.d.size} days`).join(' · ')} · Landsburg fill: ${nFill} days · Rock Creek flow: ${flow.size} days${failed.length?' · Not available: '+failed.join(', '):''}`,failed.length>0);
+  status(`Loaded ${G.map(x=>`${x.name}: ${x.d.size} days`).join(' · ')} · Fill: ${nFill} days · Rock Creek flow: ${flow.size} days${failed.length?' · Not available: '+failed.join(', '):''}`,failed.length>0);
   draw();$('csv').disabled=false;
 }
 const rech=(m,p)=>m.a*p+m.b;
