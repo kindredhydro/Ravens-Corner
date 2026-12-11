@@ -100,7 +100,7 @@ td small{color:var(--mute)}
 
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>Water-year table</h2>
-  <p class="note">Rainfall is the average of the gauges that reported each day (USGS Flow and Rain Gauge, Ravensdale Weather, Maple Valley Rain Gauge, Black Diamond Rain Gauge), as on the Rainfall page. Recharge is shown only for water years used in the analysis.</p>
+  <p class="note">Rainfall is the average of the gauges that reported each day (USGS Flow and Rain Gauge, Ravensdale Weather, Maple Valley Rain Gauge, Black Diamond Rain Gauge), as on the Rainfall page. Days when none of them reported are filled from the NOAA Landsburg gauge, scaled to the USGS gauge (Landsburg × 0.79; Auburn 8.2 SE, CoCoRaHS WA-KG-70, or Palmer 3 ESE on the few days Landsburg has no reading). Recharge is shown only for water years used in the analysis.</p>
   <div class="scroll"><table id="tab"></table></div>
 </div></section>
 
@@ -126,12 +126,13 @@ td small{color:var(--mute)}
     <li>Vaccaro, J.J., Woodward, D.G., Gannett, M.W., Jones, M.A., Collins, C.A., Caldwell, R.R., and Hansen, A.J., 1997, Summary of the Puget-Willamette Lowland regional aquifer-system analysis, Washington, Oregon, and British Columbia: U.S. Geological Survey Open-File Report 96-353, 49 p. <a href="https://doi.org/10.3133/ofr96353">doi.org/10.3133/ofr96353</a></li>
     <li>Vaccaro, J.J., Hansen, A.J., Jr., and Jones, M.A., 1998, Hydrogeologic framework of the Puget Sound aquifer system, Washington and British Columbia: U.S. Geological Survey Professional Paper 1424-D, 77 p. <a href="https://doi.org/10.3133/pp1424D">doi.org/10.3133/pp1424D</a></li>
     <li>Woodward, D.G., Packard, F.A., Dion, N.P., and Sumioka, S.S., 1995, Occurrence and quality of ground water in southwestern King County, Washington: U.S. Geological Survey Water-Resources Investigations Report 92-4098, 69 p. <a href="https://doi.org/10.3133/wri924098">doi.org/10.3133/wri924098</a></li>
-    <li>Rainfall and flow: USGS Water Data API (<a href="https://api.waterdata.usgs.gov/">api.waterdata.usgs.gov</a>), site 12118400; King County Hydrologic Information Center, <a href="https://green2.kingcounty.gov/hydrology/GaugeSite.aspx?G_ID=2279">Ravensdale weather station RAV_WS</a>; CoCoRaHS stations <a href="https://dex.cocorahs.org/stations/WA-KG-298">WA-KG-298</a> and <a href="https://dex.cocorahs.org/stations/WA-KG-328">WA-KG-328</a>.</li>
+    <li>Rainfall and flow: USGS Water Data API (<a href="https://api.waterdata.usgs.gov/">api.waterdata.usgs.gov</a>), site 12118400; King County Hydrologic Information Center, <a href="https://green2.kingcounty.gov/hydrology/GaugeSite.aspx?G_ID=2279">Ravensdale weather station RAV_WS</a>; CoCoRaHS stations <a href="https://dex.cocorahs.org/stations/WA-KG-298">WA-KG-298</a> and <a href="https://dex.cocorahs.org/stations/WA-KG-328">WA-KG-328</a>; NOAA NCEI daily summaries (<a href="https://www.ncei.noaa.gov/access/services/data/v1">GHCN-Daily</a>) for Landsburg USC00454486, Auburn 8.2 SE US1WAKG0070 and Palmer 3 ESE USC00456295, used to fill days with no gauge.</li>
   </ol>
 </div></section>
 </main>
 
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="rainfill.js"></script>
 <script>
 {
 const API='https://api.waterdata.usgs.gov/ogcapi/v1/collections/';
@@ -179,22 +180,24 @@ let Y=[],used=[];
 async function run(){
   const e=ymd(new Date()),s=START;status('Downloading rainfall from four gauges and Rock Creek flow…');
   const names=['USGS Flow and Rain Gauge','Ravensdale Weather','Maple Valley Rain Gauge','Black Diamond Rain Gauge'];
-  const [flowR,...rainR]=await Promise.allSettled([usgsDaily('00060','00003',s,e),usgsDaily('00045','00006',s,e),kcRav(s,e),...COCOS.map(c=>coco(c,s,e))]);
+  const [flowR,fillR,...rainR]=await Promise.allSettled([usgsDaily('00060','00003',s,e),window.RainFill?RainFill.load(s,e):Promise.reject(new Error('no fill')),usgsDaily('00045','00006',s,e),kcRav(s,e),...COCOS.map(c=>coco(c,s,e))]);
   if(flowR.status==='rejected')throw flowR.reason;
   const G=rainR.map((r,i)=>r.status==='fulfilled'?{name:names[i],d:r.value}:null).filter(Boolean);
   const failed=rainR.map((r,i)=>r.status==='rejected'?names[i]:null).filter(Boolean);
   if(!G.length)throw new Error('No rainfall could be downloaded.');
-  const flow=flowR.value,W=new Map();
+  const flow=flowR.value,F=fillR.status==='fulfilled'?fillR.value:null,W=new Map();let nFill=0;
+  if(!F)failed.push('Landsburg fill');
   for(let d=s;d<=e;d=addDays(d,1)){
     const w=wyOf(d),o=W.get(w)||W.set(w,{wy:w,p:0,n:0,in:0,wet:0,q:0,qn:0,g:new Set()}).get(w);o.in++;
     let t=0,n=0;G.forEach(x=>{if(x.d.has(d)){t+=x.d.get(d);n++;o.g.add(x.name)}});
+    if(!n&&F&&F.has(d)){const f=F.get(d);t=f.v;n=1;nFill++;o.fill=(o.fill||0)+1;o.g.add(f.src+' fill')}
     if(n){o.p+=t/n;o.n++;if([11,12,1,2,3].includes(+d.slice(5,7)))o.wet++}
     if(flow.has(d)){o.q+=flow.get(d);o.qn++}
   }
   Y=[...W.values()].map(o=>{const done=`${o.wy}-09-30`<=e,miss=wetLen(o.wy)-o.wet;
     return {...o,miss,done,qin:o.q*IN,qaf:o.q*AF,qfull:o.qn>=wyLen(o.wy)-5,use:done&&miss<10&&wyLen(o.wy)-o.n<30&&o.qn>=wyLen(o.wy)-5}});
   used=Y.filter(o=>o.use);
-  status(`Loaded ${G.map(x=>`${x.name}: ${x.d.size} days`).join(' · ')} · Rock Creek flow: ${flow.size} days${failed.length?' · Not available: '+failed.join(', '):''}`,failed.length>0);
+  status(`Loaded ${G.map(x=>`${x.name}: ${x.d.size} days`).join(' · ')} · Landsburg fill: ${nFill} days · Rock Creek flow: ${flow.size} days${failed.length?' · Not available: '+failed.join(', '):''}`,failed.length>0);
   draw();$('csv').disabled=false;
 }
 const rech=(m,p)=>m.a*p+m.b;
@@ -256,7 +259,7 @@ $('csv').addEventListener('click',()=>{
   const head=['Water year','Rain (in)','Rain days','Nov-Mar days missing','Used',...M.map(m=>m.name+' (in)'),'Basin recharge (acre-ft)','Runoff (acre-ft)','Runoff (in over 5,956-acre basin)','Gauges'];
   const rows=Y.map(o=>[o.wy,fmt(o.p,2),o.n,o.miss,o.use?'Yes':'No',...M.map(m=>o.use?fmt(rech(m,o.p),2):''),o.use?Math.round(rech(M[0],o.p)*GWA/12):'',Math.round(o.qaf),fmt(o.qin,2),[...o.g].join('; ')]);
   const c=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v;
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['# Ravens Corner recharge by water year. Sources: USGS Water Data API, King County RAV_WS, CoCoRaHS. Downloaded '+new Date().toLocaleString(),head.map(c).join(','),...rows.map(r=>r.map(c).join(','))].join('\r\n')],{type:'text/csv'}));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['# Ravens Corner recharge by water year. Sources: USGS Water Data API, King County RAV_WS, CoCoRaHS, NOAA NCEI (Landsburg fill, scaled x 0.79). Downloaded '+new Date().toLocaleString(),head.map(c).join(','),...rows.map(r=>r.map(c).join(','))].join('\r\n')],{type:'text/csv'}));
   a.download='ravens-corner-recharge-by-water-year.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)});
 run().catch(err=>{status((err.message||String(err))+(err instanceof TypeError?' Check your internet connection.':''),true);$('chart').innerHTML='<div class="empty">Data could not be downloaded.</div>'});
 }
