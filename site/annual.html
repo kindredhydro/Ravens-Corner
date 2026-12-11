@@ -154,10 +154,14 @@ function draw(){
 function bars(){
   const c=comp(),med=median(c.map(w=>w.mean)),mv=median(c.map(w=>w.vol)),mo=median(c.filter(w=>per(w.wy)==='old').map(w=>w.mean)),mn=median(c.filter(w=>per(w.wy)==='new').map(w=>w.mean));
   const col=w=>w.complete?PER[per(w.wy)].col:CUR;
-  Plotly.react('bars',[{x:years.map(w=>String(w.wy)),y:years.map(w=>w.vol),type:'bar',marker:{color:years.map(col),pattern:{shape:years.map(w=>w.complete?'':'/'),fgcolor:dark?'#191919':'#ffffff'}},
-      text:years.map(w=>(w.vol/1000).toFixed(1)+'k'),textposition:'outside',textfont:{color:ink,size:11},cliponaxis:false,
-      customdata:years.map(w=>[w.days,w.mean]),hovertemplate:'WY%{x}<br>%{y:,.0f} acre-ft from %{customdata[0]} days<br>Mean %{customdata[1]:.1f} cfs<extra></extra>'}],
-    Object.assign(layout('Annual flow volume (acre-ft)',{rangemode:'tozero',tickformat:',.0f'}),{uniformtext:{minsize:10,mode:'show'},showlegend:false,bargap:.3,xaxis:{type:'category',tickangle:-60,tickfont:{color:ink,size:11},title:{text:'Water year',font:{color:mute}}},
+  const bg=dark?'#191919':'#ffffff',X=years.map(w=>String(w.wy));
+  const recT={x:X,y:years.map(w=>w.vol-w.div),type:'bar',name:'Recorded at the gauge',marker:{color:years.map(col),pattern:{shape:years.map(w=>w.complete?'':'/'),fgcolor:bg}},
+      customdata:years.map(w=>[w.days,w.mean,w.vol,w.div]),hovertemplate:addCS?'WY%{x}<br>Recorded %{y:,.0f} acre-ft<br>Clark Springs %{customdata[3]:,.0f} acre-ft<br>Total %{customdata[2]:,.0f} acre-ft from %{customdata[0]} days<extra></extra>':'WY%{x}<br>%{y:,.0f} acre-ft from %{customdata[0]} days<br>Mean %{customdata[1]:.1f} cfs<extra></extra>'};
+  const csT={x:X,y:years.map(w=>w.div),type:'bar',name:'Clark Springs diversion',marker:{color:years.map(col),opacity:.55,pattern:{shape:'.',fgcolor:bg,size:6,solidity:.35}},
+      customdata:recT.customdata,hovertemplate:'WY%{x}<br>Clark Springs %{y:,.0f} acre-ft<br>Total incl. diversion %{customdata[2]:,.0f} acre-ft<extra></extra>'};
+  const top=addCS?csT:recT;Object.assign(top,{text:years.map(w=>(w.vol/1000).toFixed(1)+'k'),textposition:'outside',textfont:{color:ink,size:11},cliponaxis:false});
+  Plotly.react('bars',addCS?[recT,csT]:[recT],
+    Object.assign(layout('Annual flow volume (acre-ft)',{rangemode:'tozero',tickformat:',.0f'}),{uniformtext:{minsize:10,mode:'show'},showlegend:addCS,barmode:'stack',legend:{orientation:'h',x:0,y:1.12,font:{color:ink}},bargap:.3,xaxis:{type:'category',tickangle:-60,tickfont:{color:ink,size:11},title:{text:'Water year',font:{color:mute}}},
       shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:mv,y1:mv,line:{color:ink,width:2,dash:'dash'}}],
       margin:{l:64,r:16,t:34,b:84},annotations:[{xref:'paper',yref:'paper',x:1,y:1.02,yanchor:'bottom',xanchor:'right',showarrow:false,text:`Dashed line: median annual flow ${Math.round(mv).toLocaleString()} acre-ft (${c.length} complete water years)`,font:{color:ink,size:13}}]}),cfg);
   const af=v=>Math.round(v).toLocaleString()+' acre-ft',vo=median(c.filter(w=>per(w.wy)==='old').map(w=>w.vol)),vn=median(c.filter(w=>per(w.wy)==='new').map(w=>w.vol));
@@ -173,8 +177,18 @@ function monthly(){
   const mm={};rows.filter(r=>years.find(w=>w.wy===r.wy).complete).forEach(r=>{const k=r.wy+'|'+r.t.slice(5,7);(mm[k]=mm[k]||[]).push(r.q)});
   const mi=m=>String((m+9)%12+1).padStart(2,'0');
   const grp=f=>MON.map((_,i)=>median(comp().filter(f).map(w=>{const v=mm[w.wy+'|'+mi(i)];return v?v.reduce((a,b)=>a+b,0)/v.length:null})));
+  // Clark Springs share of each month: median over the same years of that month's added cfs
+  const cs=f=>MON.map((_,i)=>addCS?median(comp().filter(f).map(w=>{const m=+mi(i),y=m>=10?w.wy-1:w.wy;return csq(`${y}-${mi(i)}-01`)})):0);
   const S=[[PER.old.name,PER.old.col,grp(w=>per(w.wy)==='old')],['WY2002 to WY'+Math.max(...comp().map(w=>w.wy)),PER.new.col,grp(w=>per(w.wy)==='new')],[`All ${comp().length} complete years`,ALL,grp(()=>true)]];
-  Plotly.react('months',S.map(([n,c,y])=>({x:MON,y,name:n,type:'bar',marker:{color:c,line:{color:dark?'#191919':'#ffffff',width:2}},hovertemplate:`${n}<br>%{x}: %{y:.1f} cfs<extra></extra>`})),
+  const F=[w=>per(w.wy)==='old',w=>per(w.wy)==='new',()=>true],bgm=dark?'#191919':'#ffffff';
+  const MT=[];S.forEach(([n,c,y],k)=>{const d=cs(F[k]);
+    MT.push({x:MON,y:y.map((v,i)=>v==null?null:v-d[i]),name:n,legendgroup:n,offsetgroup:String(k),type:'bar',marker:{color:c,line:{color:bgm,width:2}},customdata:y.map((v,i)=>[v,d[i]]),
+      hovertemplate:addCS?`${n}<br>%{x}: %{customdata[0]:.1f} cfs, of which Clark Springs %{customdata[1]:.1f} cfs<extra></extra>`:`${n}<br>%{x}: %{y:.1f} cfs<extra></extra>`});
+    if(addCS)MT.push({x:MON,y:d,base:y.map((v,i)=>v==null?null:v-d[i]),name:n+', Clark Springs part',legendgroup:n,showlegend:k===2,offsetgroup:String(k),type:'bar',
+      marker:{color:c,opacity:.55,pattern:{shape:'.',fgcolor:bgm,size:6,solidity:.35},line:{color:bgm,width:2}},customdata:y.map((v,i)=>[v,d[i]]),
+      hovertemplate:`${n}<br>%{x}: Clark Springs %{customdata[1]:.1f} cfs of %{customdata[0]:.1f} cfs<extra></extra>`})});
+  if(addCS)MT.filter(t=>t.base).forEach((t,i,a)=>{t.name=i===a.length-1?'Clark Springs part (speckled)':t.name;t.showlegend=i===a.length-1});
+  Plotly.react('months',MT,
     Object.assign(layout('Median of monthly mean flow (cfs)',{rangemode:'tozero'}),{barmode:'group',bargap:.25,xaxis:{tickfont:{color:ink}}}),cfg);
   $('mtbl').innerHTML='<tr><th>Month</th>'+S.map(x=>`<th>${x[0]}</th>`).join('')+'</tr>'+MON.map((m,i)=>`<tr><td>${m}</td>${S.map(x=>`<td>${x[2][i]==null?'':x[2][i].toFixed(2)}</td>`).join('')}</tr>`).join('');
 }
