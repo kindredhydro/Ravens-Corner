@@ -95,8 +95,8 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
   </div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
-  <h2>Annual diversion since 1956</h2>
-  <p class="note">Calendar years. <span class="cat" style="background:var(--c1)"></span><b>Known</b>: annual production reported by Kent (2011 to 2016). <span class="cat" style="background:var(--c2)"></span><b>Documented average</b>: NOAA Fisheries gives a 6.2 cfs average and a 4.9 to 7.6 cfs range for 1986 to 1997, but not the individual years. <span class="cat" style="background:var(--c3)"></span><b>Estimated</b>: no published figure; the whiskers show the likely range. Before 1966, withdrawals were 0 to 0.5 cfs, so 0.25 cfs is used. For 1966 to 1985, the 1986 to 1997 average is assumed, since the low-flow drop at the gauge starts in 1965 and the wells were built in 1969. For 1998 to 2010, the 1986 to 1997 average, capped by the 4,950 acre-ft a year limit. For 2017 on, the 2011 to 2016 average.</p>
+  <h2>Diversion by water year since 1956</h2>
+  <p class="note">Water years (October 1 to September 30), to match the flow pages. Kent reports Clark Springs by calendar year, so each water year is taken as 75% of that calendar year (January to September) plus 25% of the previous calendar year (October to December). A water year counts as known only when both calendar years are known (WY2012 to WY2016). Calendar-year categories: <span class="cat" style="background:var(--c1)"></span><b>Known</b>: annual production reported by Kent (2011 to 2016). <span class="cat" style="background:var(--c2)"></span><b>Documented average</b>: NOAA Fisheries gives a 6.2 cfs average and a 4.9 to 7.6 cfs range for 1986 to 1997, but not the individual years. <span class="cat" style="background:var(--c3)"></span><b>Estimated</b>: no published figure; the whiskers show the likely range. Before 1966, withdrawals were 0 to 0.5 cfs, so 0.25 cfs is used. For 1966 to 1985, the 1986 to 1997 average is assumed, since the low-flow drop at the gauge starts in 1965 and the wells were built in 1969. For 1998 to 2010, the 1986 to 1997 average, capped by the 4,950 acre-ft a year limit. For 2017 on, the 2011 to 2016 average.</p>
   <div id="ann"></div>
   <div class="scroll" style="margin-top:12px"><table id="tbl"></table></div>
   <p class="note">No published copy of Kent's 2009 or 2011 Water System Plan with production tables was found online; the 2011 plan's attachment on King County's legislation site is an empty file. Annual figures for 1957 to 2010 and 2017 on would replace the estimates here. 1 cfs for a year = 724 acre-ft; 1 million gallons = 3.069 acre-ft.</p>
@@ -121,9 +121,10 @@ const COL={known:dark?'#338ced':'#257de0',doc:dark?'#00a888':'#0a8f72',est:dark?
 document.documentElement.style.setProperty('--c1',COL.known);document.documentElement.style.setProperty('--c2',COL.doc);document.documentElement.style.setProperty('--c3',COL.est);
 const AF=3.06889,CFS=724;
 const KNOWN={2011:1375.9,2012:1340.8,2013:1297.8,2014:1347.3,2015:1188.3,2016:1146.2};
+const f0=v=>Math.round(v).toLocaleString();
 const kAvg=Object.values(KNOWN).reduce((a,b)=>a+b,0)/6*AF;
 const thisYear=new Date().getFullYear();
-const Y=[];for(let y=1956;y<thisYear;y++){
+const C=[];for(let y=1955;y<=thisYear;y++){const Y=C;
   if(KNOWN[y])Y.push({y,af:KNOWN[y]*AF,mg:KNOWN[y],cat:'known',lo:null,hi:null,how:'Kent Water System Plan (2019), Table 4-4'});
   else if(y<1966)Y.push({y,af:0.25*CFS,cat:'est',lo:0,hi:0.5*CFS,how:'0 to 0.5 cfs before 1966 (NOAA Fisheries); midpoint used'});
   else if(y<1986)Y.push({y,af:6.2*CFS,cat:'est',lo:4.9*CFS,hi:7.6*CFS,how:'Assumed equal to the 1986 to 1997 average'});
@@ -131,25 +132,31 @@ const Y=[];for(let y=1956;y<thisYear;y++){
   else if(y<2011)Y.push({y,af:Math.min(6.2*CFS,4950),cat:'est',lo:4.9*CFS,hi:4950,how:'1986 to 1997 average, within the 4,950 acre-ft a year limit'});
   else Y.push({y,af:kAvg,cat:'est',lo:Math.min(...Object.values(KNOWN))*AF,hi:4950,how:'2011 to 2016 average'});
 }
+// water year N = 75% of calendar year N (Jan to Sep) + 25% of calendar year N-1 (Oct to Dec)
+const RANK={known:0,doc:1,est:2};
+const Y=[];for(let i=1;i<C.length;i++){const a=C[i],b=C[i-1],lo=o=>o.lo==null?o.af:o.lo,hi=o=>o.hi==null?o.af:o.hi;
+  const cat=RANK[a.cat]>=RANK[b.cat]?a.cat:b.cat;
+  Y.push({y:a.y,af:.75*a.af+.25*b.af,cat,lo:cat==='known'?null:.75*lo(a)+.25*lo(b),hi:cat==='known'?null:.75*hi(a)+.25*hi(b),cy:a,cp:b,
+    how:`75% of ${a.y} (${f0(a.af)}) + 25% of ${b.y} (${f0(b.af)})`})}
+
 const NAME={known:'Known',doc:'Documented average',est:'Estimated'};
 const cfg={responsive:true,displaylogo:false};
 const lay=(yt,extra)=>Object.assign({margin:{l:64,r:16,t:10,b:44},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,system-ui,sans-serif',color:ink,size:13},
   legend:{orientation:'h',y:-0.14,font:{color:ink}},hovermode:'closest',bargap:.15,
   xaxis:{gridcolor:grid,zeroline:false,tickfont:{color:mute}},yaxis:{gridcolor:grid,zeroline:false,tickfont:{color:mute},rangemode:'tozero',tickformat:',.0f',title:{text:yt,font:{color:mute}}}},extra||{});
-const f0=v=>Math.round(v).toLocaleString();
 Plotly.newPlot($('ann'),['known','doc','est'].map(c=>{const r=Y.filter(o=>o.cat===c);return{x:r.map(o=>o.y),y:r.map(o=>o.af),name:NAME[c],type:'bar',marker:{color:COL[c]},
   error_y:{type:'data',symmetric:false,array:r.map(o=>o.hi==null?0:o.hi-o.af),arrayminus:r.map(o=>o.lo==null?0:o.af-o.lo),color:mute,thickness:1,width:0,visible:c!=='known'},
   customdata:r.map(o=>[o.af/CFS,o.lo==null?'':` (range ${f0(o.lo)} to ${f0(o.hi)})`,o.how]),
-  hovertemplate:'%{x}: %{y:,.0f} acre-ft%{customdata[1]}<br>%{customdata[0]:.1f} cfs average<br>%{customdata[2]}<extra>'+NAME[c]+'</extra>'}}),lay('Water taken (acre-ft a year)'),cfg);
+  hovertemplate:'WY%{x}: %{y:,.0f} acre-ft%{customdata[1]}<br>%{customdata[0]:.1f} cfs average<br>%{customdata[2]}<extra>'+NAME[c]+'</extra>'}}),lay('Water taken (acre-ft per water year)',{xaxis:{gridcolor:grid,zeroline:false,tickfont:{color:mute},title:{text:'Water year (October to September)',font:{color:mute}}}}),cfg);
 const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],MG=[94.8,103.4,102.5,90.2,112.1,104.3,101.2,110.3,85.7,75.7,82.6,83.5],DAYS=[31,29,31,30,31,30,31,31,30,31,30,31];
 const cfsM=MG.map((v,i)=>v*1e6/7.48052/(DAYS[i]*86400));
 Plotly.newPlot($('mon'),[{x:M,y:MG,type:'bar',marker:{color:COL.known},customdata:MG.map((v,i)=>[v*AF,cfsM[i]]),
   hovertemplate:'%{x} 2016: %{y:.1f} million gallons<br>%{customdata[0]:,.0f} acre-ft, %{customdata[1]:.1f} cfs average<extra></extra>'}],
   lay('Million gallons',{showlegend:false}),cfg);
-const tot=Y.reduce((a,o)=>a+o.af,0);
-$('figs').innerHTML=`<div><b>${f0(kAvg)} acre-ft</b><span>Average a year, 2011 to 2016 (${(kAvg/CFS).toFixed(1)} cfs)</span></div><div><b>6.2 cfs</b><span>Average, 1986 to 1997 (about ${f0(6.2*CFS)} acre-ft a year)</span></div><div><b>0 to 0.5 cfs</b><span>Before 1966</span></div><div><b>${(tot/1e3).toFixed(0)},000 acre-ft</b><span>Estimated total, 1956 to ${thisYear-1}</span></div>`;
-$('tbl').innerHTML='<tr><th>Year</th><th>Acre-ft</th><th>Average cfs</th><th>Range (acre-ft)</th><th>Basis</th><th style="text-align:left">Source or method</th></tr>'+
-  Y.slice().reverse().map(o=>`<tr><td>${o.y}</td><td>${f0(o.af)}</td><td>${(o.af/CFS).toFixed(1)}</td><td>${o.lo==null?(o.mg?o.mg.toFixed(1)+' MG':''):f0(o.lo)+' to '+f0(o.hi)}</td><td><span class="cat" style="background:${COL[o.cat]}"></span>${NAME[o.cat]}</td><td style="text-align:left">${o.how}</td></tr>`).join('');
+const Yc=Y.filter(o=>o.y<thisYear),tot=Yc.reduce((a,o)=>a+o.af,0);
+$('figs').innerHTML=`<div><b>${f0(kAvg)} acre-ft</b><span>Average a year, calendar 2011 to 2016 (${(kAvg/CFS).toFixed(1)} cfs)</span></div><div><b>6.2 cfs</b><span>Average, 1986 to 1997 (about ${f0(6.2*CFS)} acre-ft a year)</span></div><div><b>0 to 0.5 cfs</b><span>Before 1966</span></div><div><b>${(tot/1e3).toFixed(0)},000 acre-ft</b><span>Estimated total, WY1956 to WY${thisYear-1}</span></div>`;
+$('tbl').innerHTML='<tr><th>Water year</th><th>Acre-ft</th><th>Average cfs</th><th>Range (acre-ft)</th><th>Basis</th><th style="text-align:left">Calendar-year split</th><th style="text-align:left">Calendar-year source or method</th></tr>'+
+  Y.slice().reverse().map(o=>`<tr><td>WY${o.y}${o.y===thisYear?' (estimate)':''}</td><td>${f0(o.af)}</td><td>${(o.af/CFS).toFixed(1)}</td><td>${o.lo==null?'':f0(o.lo)+' to '+f0(o.hi)}</td><td><span class="cat" style="background:${COL[o.cat]}"></span>${NAME[o.cat]}</td><td style="text-align:left">${o.how}</td><td style="text-align:left">${o.y}: ${o.cy.how}${o.cp.how!==o.cy.how?'; '+o.cp.y+': '+o.cp.how:''}</td></tr>`).join('');
 }
 </script>
 </body>
