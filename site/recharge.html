@@ -95,6 +95,8 @@ td small{color:var(--mute)}
   </div>
   <div class="figs" id="cfigs"></div>
   <div id="chart"><div class="empty">Downloading rainfall and flow…</div></div>
+  <p class="note"><b>Orange line:</b> recharge the Bidlake and Payne (2001) forest equations give for this basin's mapped geology: 4,459 acres of permeable units (mostly Qt terrace gravel and stratified drift) at the forested-outwash rate, R = 0.633P − 6.96 in, and 1,496 acres of less permeable units (till, Puget Group bedrock, lake deposits and open water) at the forested-till rate, R = 0.388P − 4.27 in (acreages from the <a href="geology.html">Geology Map</a>). It runs below the measured runoff plus the Clark Springs diversion.</p>
+  <p class="note"><b>Developed land:</b> part of the basin is developed (roads, roofs, driveways and cleared lots). If runoff from those impermeable surfaces is routed to infiltration facilities rather than piped to the creek, it adds to groundwater recharge beyond what the forest equations give, since that water is no longer lost to forest evapotranspiration. The orange line assumes the whole basin is forested, so it understates recharge where developed areas infiltrate their runoff.</p>
   <p class="note">One point per water year (Oct 1 to Sep 30) that the Rainfall page counts in its annual median: water years missing 10 or more days from November to March, or 30 or more days in all, are left out. Rainfall is the five-gauge water-year average. The line is the least-squares fit, extended back to the rainfall at which it predicts zero annual runoff; divided by the 5,956-acre basin it is the basin recharge equation R = 0.862P − 12.31. r is the Pearson correlation coefficient and p its two-sided significance.</p>
 </div></section>
 
@@ -148,6 +150,8 @@ const M=[
   {id:'ti-lo',name:'Till, low (Bidlake and Payne)',a:0.388,b:-4.27},
   {id:'ti-c',name:'Till, central (Vaccaro, 36%)',a:0.36,b:0},
   {id:'ti-hi',name:'Till, high (Turney, 44%)',a:0.44,b:0}];
+// Mapped geology in the 5,956-acre basin (Geology page): permeable units (mostly Qt terrace gravel and stratified drift) and less permeable units (till, Puget Group bedrock, lake deposits, water)
+const OWA=4459,TIA=1496;
 const $=id=>document.getElementById(id);
 const fmt=(v,d=1)=>v==null||isNaN(v)?'':Number(v).toFixed(d);
 const pad=n=>String(n).padStart(2,'0');
@@ -244,11 +248,15 @@ function scatter(){
     marker:{size:10,color:'#2f6fd6',line:{color:'#fff',width:1}},customdata:P.map(p=>p.xw),
     hovertemplate:`%{text}<br>Rainfall${lag?' (WY%{customdata})':''}: %{x:.1f} in<br>Runoff: %{y:,.0f} acre-ft<extra></extra>`}];
   if(st)tr.push({x:[x0,x1],y:[st.slope*x0+st.icpt,st.slope*x1+st.icpt],type:'scatter',mode:'lines',line:{color:ink,width:2,dash:'dash'},hoverinfo:'skip'});
+  // Bidlake and Payne (2001) recharge for the basin's mapped geology: forested outwash (permeable units) and forested till (less permeable units), acre-ft/yr
+  if(!lag){const bp=p=>(OWA*Math.max(0,0.633*p-6.96)+TIA*Math.max(0,0.388*p-4.27))/12;const bx=[x0,(x0+x1)/2,x1];
+    tr.push({x:bx,y:bx.map(bp),type:'scatter',mode:'lines',line:{color:'#e07b00',width:2.5},name:'Bidlake and Payne',
+      hovertemplate:`Bidlake and Payne, ${OWA.toLocaleString()} ac outwash + ${TIA.toLocaleString()} ac till<br>%{x:.1f} in: %{y:,.0f} acre-ft/yr<extra></extra>`})}
   const ch=$('chart');if(!ch.data)ch.innerHTML='';
-  Plotly.react(ch,tr,{margin:{l:64,r:20,t:30,b:60},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,sans-serif',color:ink,size:13},showlegend:false,
+  Plotly.react(ch,tr,{margin:{l:64,r:20,t:52,b:60},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,sans-serif',color:ink,size:13},showlegend:false,
     xaxis:{...ax,title:{text:`${lag?"Previous water year's ":'Water-year '}rainfall, average of the gauges (in)`},range:[xlo,x1]},yaxis:{...ax,title:{text:'Annual runoff + Clark Springs diversion (acre-ft/yr)'},tickformat:',.0f',rangemode:'tozero'},
     annotations:st?[{xref:'paper',yref:'paper',x:0,y:1.02,xanchor:'left',yanchor:'bottom',showarrow:false,font:{color:ink,size:13},
-      text:`r = ${fmt(st.r,2)}, R² = ${fmt(st.r2,2)}, p ${st.p<0.001?'< 0.001':'= '+fmt(st.p,3)}, n = ${st.n}`}]:[]},
+      text:`r = ${fmt(st.r,2)}, R² = ${fmt(st.r2,2)}, p ${st.p<0.001?'< 0.001':'= '+fmt(st.p,3)}, n = ${st.n}`+(lag?'':'<br><span style="color:#e07b00">Orange: Bidlake and Payne, '+OWA.toLocaleString()+' ac outwash (0.633P − 6.96) + '+TIA.toLocaleString()+' ac till (0.388P − 4.27) = '+fmtAF((0.633*OWA+0.388*TIA)/12)+' × P − '+fmtAF((6.96*OWA+4.27*TIA)/12)+' acre-ft/yr</span>')}]:[]},
     {responsive:true,displaylogo:false,toImageButtonOptions:{filename:'runoff-vs-rainfall'}});
 }
 function table(){
