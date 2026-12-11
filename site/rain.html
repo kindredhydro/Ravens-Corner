@@ -287,8 +287,8 @@ function plot(common){
   const tr=[];
   S.forEach(x=>{
     {const me=new Set(x.multi.map(m=>m.end)),cu=cumul(x,common);tr.push({x:days,y:days.map((d,i)=>(common?shared(d):(x.d.has(d)||me.has(d)))?cu[i]:null),connectgaps:false,type:'scatter',mode:'lines',name:x.name,legendgroup:x.id,line:{color:x.color,width:2},yaxis:'y2',hovertemplate:'%{y:.2f} in cumulative<extra>'+esc(x.id)+'</extra>'})}
-    tr.push({x:days,y:days.map(d=>x.d.has(d)?x.d.get(d):null),type:'bar',name:x.id+' daily',legendgroup:x.id,offsetgroup:x.id,showlegend:false,marker:{color:x.color},hovertemplate:'%{y:.2f} in<extra>'+esc(x.id)+'</extra>'});
-    if(x.multi.length)tr.push({x:x.multi.map(m=>m.end),y:x.multi.map(m=>m.a),type:'bar',name:x.id+' multi-day',legendgroup:x.id,offsetgroup:x.id,showlegend:false,marker:{color:'rgba(0,0,0,0)',line:{color:x.color,width:1.5}},customdata:x.multi.map(m=>m.start),hovertemplate:'%{y:.2f} in over several days from %{customdata}<extra>'+esc(x.id)+'</extra>'});
+    tr.push({x:days,y:days.map(d=>x.d.has(d)?x.d.get(d):null),type:'bar',xperiod:864e5,xperiodalignment:'middle',name:x.id+' daily',legendgroup:x.id,offsetgroup:x.id,showlegend:false,marker:{color:x.color},hovertemplate:'%{y:.2f} in<extra>'+esc(x.id)+'</extra>'});
+    if(x.multi.length)tr.push({x:x.multi.map(m=>m.end),y:x.multi.map(m=>m.a),type:'bar',xperiod:864e5,xperiodalignment:'middle',name:x.id+' multi-day',legendgroup:x.id,offsetgroup:x.id,showlegend:false,marker:{color:'rgba(0,0,0,0)',line:{color:x.color,width:1.5}},customdata:x.multi.map(m=>m.start),hovertemplate:'%{y:.2f} in over several days from %{customdata}<extra>'+esc(x.id)+'</extra>'});
   });
   {let c=0;tr.push({x:days,y:days.map(d=>{if(common&&!shared(d))return null;const a=avgDay(d);if(!a)return null;c+=a.v;return c}),connectgaps:false,type:'scatter',mode:'lines',name:'Average of available gauges',line:{color:ink,width:2.5,dash:'dot'},yaxis:'y2',hovertemplate:'%{y:.2f} in cumulative<extra>Average</extra>'})}
   const ax={gridcolor:line,zerolinecolor:line,color:ink};
