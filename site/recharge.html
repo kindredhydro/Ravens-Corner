@@ -70,9 +70,9 @@ td small{color:var(--mute)}
 </head>
 <body>
 <header class="band"><div class="wrap">
-  <nav><a href="./">Map</a><a href="flow.html">Rock Creek Flow and Rainfall</a><a href="annual.html">Annual and Monthly Flow Summary</a><a href="rain.html">Rainfall</a><a href="highflow.html">Rainfall and Flow Analysis</a><a href="recharge.html" aria-current="page">Groundwater Recharge</a><a href="geology.html">Geology Map</a><a href="clark.html">Clark Springs</a></nav>
+  <nav><a href="./">Map</a><a href="flow.html">Rock Creek Flow and Rainfall</a><a href="clark.html">Clark Springs</a><a href="annual.html">Annual and Monthly Flow Summary</a><a href="rain.html">Rainfall</a><a href="highflow.html">Rainfall and Flow Analysis</a><a href="recharge.html" aria-current="page">Groundwater Recharge</a><a href="geology.html">Geology Map</a></nav>
   <h1>Groundwater Recharge</h1>
-  <p class="sub">Estimated recharge from rainfall at the Ravens Corner site for each water year, using the average of the five rain gauges and the Rock Creek basin equation R = 0.850P − 19.72 (in), fitted to 23 water years of Rock Creek runoff over the 5,956-acre groundwater basin. Published USGS relations for the Puget Sound Lowland are kept for comparison. Annual runoff is the total Rock Creek flow past the USGS gauge (12118400) for each water year, in acre-feet. Rainfall and flow are downloaded live each time the page opens.</p>
+  <p class="sub">Estimated recharge from rainfall at the Ravens Corner site for each water year, using the average of the five rain gauges and the Rock Creek basin equation R = 0.862P − 12.31 (in), fitted to 29 water years of Rock Creek runoff, with the City of Kent's Clark Springs diversion added back, over the 5,956-acre groundwater basin. Published USGS relations for the Puget Sound Lowland are kept for comparison. Annual runoff is the total Rock Creek flow past the USGS gauge (12118400) for each water year plus the water Clark Springs took just upstream (see the Clark Springs page), in acre-feet. Rainfall and flow are downloaded live each time the page opens.</p>
   <div id="status" role="status" aria-live="polite"></div>
 </div></header>
 
@@ -81,9 +81,9 @@ td small{color:var(--mute)}
   <h2>Summary</h2>
   <div class="figs" id="figs"></div>
   <div class="memo" style="margin-top:18px">
-    <p><b>Basin equation.</b> Recharge R (in/yr) = 0.850 × P − 19.72, where P is water-year rainfall (in), averaged over the 5,956-acre groundwater basin (the hand-edited Rock Creek basin on the Map page). It is the least-squares fit of Rock Creek's annual runoff, as depth over that basin, against rainfall for the 23 water years used here, with Landsburg (scaled) as one of the gauges (R² = 0.46), so it treats the creek's flow as the basin's discharged recharge. At median rainfall it gives about <b id="m-b">21</b> in/yr, or <b id="m-baf">10,000</b> acre-ft/yr. Rainfall below about 23 in would give no recharge.</p>
-    <p>The form follows Bidlake and Payne (2001), whose forested-outwash equation R = 0.633P − 6.96 has nearly the same slope; the basin fit is about 1.6 in/yr lower at any rainfall. For comparison, published relations give about <b id="m-ow">31</b> in/yr on forested outwash and <b id="m-ti">18</b> in/yr on forested till at median rainfall. Rock Creek's median annual runoff is <b id="m-q">10,000</b> acre-ft (<span id="m-qin">20</span> in over the 5,956-acre basin).</p>
-    <p>The equation is fixed at the fit made in December 2026 (water years 2004 to 2026); it is not refitted when new years are added. Before WY2023 only the USGS gauge and Landsburg (scaled to the USGS gauge) have rainfall data, so the average in those years leans on the USGS gauge's level. Runoff also includes storm runoff and misses underflow and pumping, and storage carries over between years.</p>
+    <p><b>Basin equation.</b> Recharge R (in/yr) = 0.862 × P − 12.31, where P is water-year rainfall (in), averaged over the 5,956-acre groundwater basin (the hand-edited Rock Creek basin on the Map page). It is the least-squares fit of Rock Creek's annual runoff plus the Clark Springs diversion, as depth over that basin, against rainfall for 29 water years: the 23 used here (WY2004 to WY2026, with Landsburg (scaled) as one of the gauges) and WY1957 to WY1962 (Landsburg alone, scaled to the USGS gauge) (R² = 0.50). It treats the creek's flow, plus what Kent takes from the basin just above the gauge, as the basin's discharged recharge. At median rainfall it gives about <b id="m-b">21</b> in/yr, or <b id="m-baf">10,000</b> acre-ft/yr. Rainfall below about 14 in would give no recharge.</p>
+    <p>The form follows Bidlake and Payne (2001), whose forested-outwash equation R = 0.633P − 6.96 has a slightly lower slope; at median rainfall the basin fit gives about <b id="m-bp">6</b> in/yr more. For comparison, published relations give about <b id="m-ow">31</b> in/yr on forested outwash and <b id="m-ti">18</b> in/yr on forested till at median rainfall. Rock Creek's median annual runoff, with the Clark Springs diversion added back, is <b id="m-q">10,000</b> acre-ft (<span id="m-qin">20</span> in over the 5,956-acre basin).</p>
+    <p>The equation is fixed at the fit made in December 2026 (water years 1957 to 1962 and 2004 to 2026); it is not refitted when new years are added. The Clark Springs diversion is known only for 2011 to 2016 and estimated in other years (see the Clark Springs page). Before WY2023 only the USGS gauge and Landsburg (scaled to the USGS gauge) have rainfall data, so the average in those years leans on the USGS gauge's level. Runoff also includes storm runoff and misses underflow and pumping, and storage carries over between years.</p>
   </div>
 </div></section>
 
@@ -95,7 +95,9 @@ td small{color:var(--mute)}
   </div>
   <div class="figs" id="cfigs"></div>
   <div id="chart"><div class="empty">Downloading rainfall and flow…</div></div>
-  <p class="note">One point per water year (Oct 1 to Sep 30) that the Rainfall page counts in its annual median: water years missing 10 or more days from November to March, or 30 or more days in all, are left out. Rainfall is the five-gauge water-year average. The line is the least-squares fit, extended back to the rainfall at which it predicts zero annual runoff; divided by the 5,956-acre basin it is the basin recharge equation R = 0.850P − 19.72. r is the Pearson correlation coefficient and p its two-sided significance.</p>
+  <p class="note"><b>Orange line:</b> recharge the Bidlake and Payne (2001) forest equations give for this basin's mapped geology: 4,459 acres of permeable units (mostly Qt terrace gravel and stratified drift) at the forested-outwash rate, R = 0.633P − 6.96 in, and 1,496 acres of less permeable units (till, Puget Group bedrock, lake deposits and open water) at the forested-till rate, R = 0.388P − 4.27 in (acreages from the <a href="geology.html">Geology Map</a>). It runs below the measured runoff plus the Clark Springs diversion.</p>
+  <p class="note"><b>Developed land:</b> about 1,060 acres (18%) of the 5,956-acre basin is mapped as developed in the 2021 National Land Cover Database: 382 acres developed open space (lawns, parks, large-lot homes), 569 acres low intensity, 87 acres medium and 23 acres high intensity. Its impervious surface (roads, roofs, driveways) adds up to about 276 acres, or 4.6% of the basin. Forest covers about 4,070 acres (68%) and shrub about 520 acres (9%). If runoff from those impervious surfaces is routed to infiltration facilities rather than piped to the creek, nearly all the rain falling on them reaches the water table instead of being taken up by forest evapotranspiration. Assuming about 90% of rain on those 276 acres infiltrates, that adds roughly 460 acre-ft/yr (on outwash) to 670 acre-ft/yr (on till) at median rainfall over what the orange forest line gives. That is a few percent of the basin total and closes only a small part of the gap to the measured line. Land cover from the <a href="https://www.mrlc.gov/" target="_blank" rel="noopener">MRLC NLCD 2021</a> land cover and impervious layers, clipped to the basin outline.</p>
+  <p class="note">One point per water year (Oct 1 to Sep 30) that the Rainfall page counts in its annual median: water years missing 10 or more days from November to March, or 30 or more days in all, are left out. Rainfall is the five-gauge water-year average. The line is the least-squares fit, extended back to the rainfall at which it predicts zero annual runoff; divided by the 5,956-acre basin it is the basin recharge equation R = 0.862P − 12.31. r is the Pearson correlation coefficient and p its two-sided significance.</p>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
@@ -108,11 +110,11 @@ td small{color:var(--mute)}
   <h2>Methods</h2>
   <div class="scroll" style="max-height:none"><table id="mt"></table></div>
   <ul style="margin-top:14px">
-    <li><b>Rock Creek basin fit:</b> R = 0.850P − 19.72 (in), the least-squares fit of Rock Creek annual runoff (USGS 12118400) as depth over the 5,956-acre groundwater basin against five-gauge water-year rainfall including Landsburg (scaled), 23 water years (WY2004 to WY2026), R² = 0.46. Recharge volume is R × 5,956 acres.</li>
+    <li><b>Rock Creek basin fit:</b> R = 0.862P − 12.31 (in), the least-squares fit of Rock Creek annual runoff (USGS 12118400) as depth over the 5,956-acre groundwater basin plus the Clark Springs diversion, against water-year rainfall (the five-gauge average including Landsburg (scaled) for WY2004 to WY2026; Landsburg alone, scaled, for WY1957 to WY1962), 29 water years, R² = 0.50. Recharge volume is R × 5,956 acres.</li>
     <li><b>Low:</b> Bidlake and Payne (2001), Table 4, recharge equations for forest on outwash and for till, from a daily water-balance model on the Kitsap Peninsula.</li>
     <li><b>Central:</b> Vaccaro and others (1997), mean recharge across the Puget Sound Lowland: about 63% of rainfall on coarse-grained (outwash) deposits and 36% on fine-grained (till) deposits.</li>
     <li><b>High:</b> Turney and others (1995), east King County: 69% (outwash) and 44% (till) of rainfall at 60 in and above. The share falls at lower rainfall, so these are upper bounds here.</li>
-    <li><b>Runoff:</b> sum of daily mean flow at USGS 12118400 for the water year, converted to acre-feet (1 cfs-day = 1.9835 acre-ft). Spread over the 5,956-acre groundwater basin, 1,000 acre-ft is about 2.0 in. Rock Creek is groundwater-fed, so runoff is mostly discharged recharge, but it also includes storm runoff, misses underflow and pumping, and storage carries over between years.</li>
+    <li><b>Runoff:</b> sum of daily mean flow at USGS 12118400 for the water year, converted to acre-feet (1 cfs-day = 1.9835 acre-ft), plus that water year's Clark Springs diversion (prorated for a partial year). Spread over the 5,956-acre groundwater basin, 1,000 acre-ft is about 2.0 in. Rock Creek is groundwater-fed, so runoff is mostly discharged recharge, but it also includes storm runoff, misses underflow and pumping, and storage carries over between years.</li>
   </ul>
 </div></section>
 
@@ -132,20 +134,24 @@ td small{color:var(--mute)}
 </main>
 
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="axes.js?v=1"></script>
 <script src="rainfill.js?v=3"></script>
+<script src="clarkdiv.js?v=2"></script>
 <script>
 {
 const API='https://api.waterdata.usgs.gov/ogcapi/v1/collections/';
 const SITE='12118400',GWA=5956,START='2003-10-01',COCOS=['WA-KG-298','WA-KG-328'];
 const COCO='https://data.cocorahs.org/export/exportreports.aspx?dtf=1&Format=CSV&ReportDateType=reportdate&TimesInGMT=False';
 const M=[
-  {id:'basin',name:'Rock Creek basin fit (R = 0.850P − 19.72)',a:0.850,b:-19.72},
+  {id:'basin',name:'Rock Creek basin fit (R = 0.862P − 12.31)',a:0.862,b:-12.31},
   {id:'ow-lo',name:'Outwash, low (Bidlake and Payne)',a:0.633,b:-6.96},
   {id:'ow-c',name:'Outwash, central (Vaccaro, 63%)',a:0.63,b:0},
   {id:'ow-hi',name:'Outwash, high (Turney, 69%)',a:0.69,b:0},
   {id:'ti-lo',name:'Till, low (Bidlake and Payne)',a:0.388,b:-4.27},
   {id:'ti-c',name:'Till, central (Vaccaro, 36%)',a:0.36,b:0},
   {id:'ti-hi',name:'Till, high (Turney, 44%)',a:0.44,b:0}];
+// Mapped geology in the 5,956-acre basin (Geology page): permeable units (mostly Qt terrace gravel and stratified drift) and less permeable units (till, Puget Group bedrock, lake deposits, water)
+const OWA=4459,TIA=1496;
 const $=id=>document.getElementById(id);
 const fmt=(v,d=1)=>v==null||isNaN(v)?'':Number(v).toFixed(d);
 const pad=n=>String(n).padStart(2,'0');
@@ -196,7 +202,8 @@ async function run(){
     if(flow.has(d)){o.q+=flow.get(d);o.qn++}
   }
   Y=[...W.values()].map(o=>{const done=`${o.wy}-09-30`<=e,miss=wetLen(o.wy)-o.wet;
-    return {...o,miss,done,qin:o.q*IN,qaf:o.q*AF,qfull:o.qn>=wyLen(o.wy)-5,use:done&&miss<10&&wyLen(o.wy)-o.n<30&&o.qn>=wyLen(o.wy)-5}});
+    const dv=window.ClarkDiv&&ClarkDiv.wy(o.wy)!=null?ClarkDiv.wy(o.wy)*Math.min(1,o.qn/wyLen(o.wy)):0;
+    return {...o,miss,done,div:dv,qrec:o.q*AF,qin:(o.q+dv/AF)*IN,qaf:o.q*AF+dv,qfull:o.qn>=wyLen(o.wy)-5,use:done&&miss<10&&wyLen(o.wy)-o.n<30&&o.qn>=wyLen(o.wy)-5}});
   used=Y.filter(o=>o.use);
   status(`Loaded ${G.map(x=>`${x.name}: ${x.d.size} days`).join(' · ')} · Fill: ${nFill} days · Rock Creek flow: ${flow.size} days${failed.length?' · Not available: '+failed.join(', '):''}`,failed.length>0);
   draw();$('csv').disabled=false;
@@ -219,12 +226,12 @@ function pairs(){const lag=$('lag').checked,P=[];
 function draw(){
   const B=M[0],ow=M.find(m=>m.id==='ow-c'),ti=M.find(m=>m.id==='ti-c'),Mx=id=>M.find(m=>m.id===id),mp=med(used.map(o=>o.p)),mq=med(used.map(o=>o.qin)),mqaf=med(used.map(o=>o.qaf));
   const sR=stats(used.map(o=>o.p),used.map(o=>o.qaf));
-  $('m-b').textContent=fmt(rech(B,mp),1);$('m-baf').textContent=fmtAF(rech(B,mp)*GWA/12);$('m-ow').textContent=fmt(rech(ow,mp),0);$('m-ti').textContent=fmt(rech(ti,mp),0);$('m-q').textContent=fmtAF(mqaf);$('m-qin').textContent=fmt(mq,0);
+  $('m-b').textContent=fmt(rech(B,mp),1);if($('m-bp'))$('m-bp').textContent=fmt(rech(B,mp)-(0.633*mp-6.96),0);$('m-baf').textContent=fmtAF(rech(B,mp)*GWA/12);$('m-ow').textContent=fmt(rech(ow,mp),0);$('m-ti').textContent=fmt(rech(ti,mp),0);$('m-q').textContent=fmtAF(mqaf);$('m-qin').textContent=fmt(mq,0);
   $('figs').innerHTML=`<div><b>${fmt(mp,1)} in</b><span>Median water-year rainfall</span><span>${used.length} water years, average of the gauges</span></div>`+
-    `<div><b>${fmt(rech(B,mp),1)} in/yr</b><span>Basin recharge, R = 0.850P − 19.72</span><span>${fmtAF(rech(B,mp)*GWA/12)} acre-ft/yr over 5,956 acres</span></div>`+
+    `<div><b>${fmt(rech(B,mp),1)} in/yr</b><span>Basin recharge, R = 0.862P − 12.31</span><span>${fmtAF(rech(B,mp)*GWA/12)} acre-ft/yr over 5,956 acres</span></div>`+
     `<div><b>${fmt(rech(ow,mp),0)} in/yr</b><span>Forested outwash recharge (central)</span><span>${fmt(rech(Mx('ow-lo'),mp),0)} to ${fmt(rech(Mx('ow-hi'),mp),0)} in/yr across published methods</span></div>`+
     `<div><b>${fmt(rech(ti,mp),0)} in/yr</b><span>Forested till recharge (central)</span><span>${fmt(rech(Mx('ti-lo'),mp),0)} to ${fmt(rech(Mx('ti-hi'),mp),0)} in/yr across published methods</span></div>`+
-    `<div><b>${fmtAF(mqaf)} acre-ft/yr</b><span>Median Rock Creek runoff</span><span>${fmt(mq,1)} in over the 5,956-acre basin, ${fmt(100*mq/mp,0)}% of median rainfall</span></div>`+
+    `<div><b>${fmtAF(mqaf)} acre-ft/yr</b><span>Median Rock Creek runoff + Clark Springs</span><span>${fmt(mq,1)} in over the 5,956-acre basin, ${fmt(100*mq/mp,0)}% of median rainfall</span></div>`+
     (sR?`<div><b>r = ${fmt(sR.r,2)}</b><span>Runoff against rainfall, same year</span><span>R² = ${fmt(sR.r2,2)}, p = ${sR.p<0.001?'<0.001':fmt(sR.p,3)}, n = ${sR.n}</span></div>`:'');
   scatter();table();
 }
@@ -241,24 +248,28 @@ function scatter(){
     marker:{size:10,color:'#2f6fd6',line:{color:'#fff',width:1}},customdata:P.map(p=>p.xw),
     hovertemplate:`%{text}<br>Rainfall${lag?' (WY%{customdata})':''}: %{x:.1f} in<br>Runoff: %{y:,.0f} acre-ft<extra></extra>`}];
   if(st)tr.push({x:[x0,x1],y:[st.slope*x0+st.icpt,st.slope*x1+st.icpt],type:'scatter',mode:'lines',line:{color:ink,width:2,dash:'dash'},hoverinfo:'skip'});
+  // Bidlake and Payne (2001) recharge for the basin's mapped geology: forested outwash (permeable units) and forested till (less permeable units), acre-ft/yr
+  if(!lag){const bp=p=>(OWA*Math.max(0,0.633*p-6.96)+TIA*Math.max(0,0.388*p-4.27))/12;const bx=[x0,(x0+x1)/2,x1];
+    tr.push({x:bx,y:bx.map(bp),type:'scatter',mode:'lines',line:{color:'#e07b00',width:2.5},name:'Bidlake and Payne',
+      hovertemplate:`Bidlake and Payne, ${OWA.toLocaleString()} ac outwash + ${TIA.toLocaleString()} ac till<br>%{x:.1f} in: %{y:,.0f} acre-ft/yr<extra></extra>`})}
   const ch=$('chart');if(!ch.data)ch.innerHTML='';
-  Plotly.react(ch,tr,{margin:{l:64,r:20,t:30,b:60},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,sans-serif',color:ink,size:13},showlegend:false,
-    xaxis:{...ax,title:{text:`${lag?"Previous water year's ":'Water-year '}rainfall, average of the gauges (in)`},range:[xlo,x1]},yaxis:{...ax,title:{text:'Annual runoff, Rock Creek at USGS 12118400 (acre-ft/yr)'},tickformat:',.0f',rangemode:'tozero'},
+  Plotly.react(ch,tr,{margin:{l:64,r:20,t:52,b:60},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,sans-serif',color:ink,size:13},showlegend:false,
+    xaxis:{...ax,title:{text:`${lag?"Previous water year's ":'Water-year '}rainfall, average of the gauges (in)`},range:[xlo,x1]},yaxis:{...ax,title:{text:'Annual runoff + Clark Springs diversion (acre-ft/yr)'},tickformat:',.0f',rangemode:'tozero'},
     annotations:st?[{xref:'paper',yref:'paper',x:0,y:1.02,xanchor:'left',yanchor:'bottom',showarrow:false,font:{color:ink,size:13},
-      text:`r = ${fmt(st.r,2)}, R² = ${fmt(st.r2,2)}, p ${st.p<0.001?'< 0.001':'= '+fmt(st.p,3)}, n = ${st.n}`}]:[]},
+      text:`r = ${fmt(st.r,2)}, R² = ${fmt(st.r2,2)}, p ${st.p<0.001?'< 0.001':'= '+fmt(st.p,3)}, n = ${st.n}`+(lag?'':'<br><span style="color:#e07b00">Orange: Bidlake and Payne, '+OWA.toLocaleString()+' ac outwash (0.633P − 6.96) + '+TIA.toLocaleString()+' ac till (0.388P − 4.27) = '+fmtAF((0.633*OWA+0.388*TIA)/12)+' × P − '+fmtAF((6.96*OWA+4.27*TIA)/12)+' acre-ft/yr</span>')}]:[]},
     {responsive:true,displaylogo:false,toImageButtonOptions:{filename:'runoff-vs-rainfall'}});
 }
 function table(){
-  $('tab').innerHTML='<thead><tr><th>Water year</th><th>Rain (in)</th><th>Rain days</th><th>Nov–Mar days missing</th><th>Used</th>'+M.map(m=>`<th>${m.name.replace(/ \(.*/,'')} (in)</th>`).join('')+'<th>Basin recharge (acre-ft)</th><th>Runoff (acre-ft)</th><th>Runoff % of rain</th><th>Gauges</th></tr></thead><tbody>'+
+  $('tab').innerHTML='<thead><tr><th>Water year</th><th>Rain (in)</th><th>Rain days</th><th>Nov–Mar days missing</th><th>Used</th>'+M.map(m=>`<th>${m.name.replace(/ \(.*/,'')} (in)</th>`).join('')+'<th>Basin recharge (acre-ft)</th><th>Runoff incl. Clark Springs (acre-ft)</th><th>Recorded runoff (acre-ft)</th><th>Clark Springs (acre-ft)</th><th>Runoff % of rain</th><th>Gauges</th></tr></thead><tbody>'+
     Y.slice().reverse().map(o=>`<tr><td>WY${o.wy}${o.done?'':' (partial)'}</td><td>${fmt(o.p,2)}</td><td>${o.n}</td><td>${o.miss}</td><td>${o.use?'Yes':'No'}</td>`+
-      M.map(m=>`<td>${o.use?fmt(rech(m,o.p)):''}</td>`).join('')+`<td>${o.use?fmtAF(rech(M[0],o.p)*GWA/12):''}</td><td>${o.qfull||!o.done?fmtAF(o.qaf):fmtAF(o.qaf)+' <small>(gaps)</small>'}</td><td>${o.use?fmt(100*o.qin/o.p,0)+'%':''}</td><td><small>${[...o.g].join(', ')}</small></td></tr>`).join('')+
+      M.map(m=>`<td>${o.use?fmt(rech(m,o.p)):''}</td>`).join('')+`<td>${o.use?fmtAF(rech(M[0],o.p)*GWA/12):''}</td><td>${o.qfull||!o.done?fmtAF(o.qaf):fmtAF(o.qaf)+' <small>(gaps)</small>'}</td><td>${fmtAF(o.qrec)}</td><td>${fmtAF(o.div)}</td><td>${o.use?fmt(100*o.qin/o.p,0)+'%':''}</td><td><small>${[...o.g].join(', ')}</small></td></tr>`).join('')+
     `<tr><td><b>Median, ${used.length} years</b></td><td><b>${fmt(med(used.map(o=>o.p)),2)}</b></td><td colspan="3"></td>`+M.map(m=>`<td><b>${fmt(med(used.map(o=>rech(m,o.p))))}</b></td>`).join('')+
-    `<td><b>${fmtAF(med(used.map(o=>rech(M[0],o.p)*GWA/12)))}</b></td><td><b>${fmtAF(med(used.map(o=>o.qaf)))}</b></td><td colspan="2"></td></tr></tbody>`;
+    `<td><b>${fmtAF(med(used.map(o=>rech(M[0],o.p)*GWA/12)))}</b></td><td><b>${fmtAF(med(used.map(o=>o.qaf)))}</b></td><td><b>${fmtAF(med(used.map(o=>o.qrec)))}</b></td><td></td><td colspan="2"></td></tr></tbody>`;
 }
 $('lag').addEventListener('change',()=>used.length&&scatter());
 $('csv').addEventListener('click',()=>{
-  const head=['Water year','Rain (in)','Rain days','Nov-Mar days missing','Used',...M.map(m=>m.name+' (in)'),'Basin recharge (acre-ft)','Runoff (acre-ft)','Runoff (in over 5,956-acre basin)','Gauges'];
-  const rows=Y.map(o=>[o.wy,fmt(o.p,2),o.n,o.miss,o.use?'Yes':'No',...M.map(m=>o.use?fmt(rech(m,o.p),2):''),o.use?Math.round(rech(M[0],o.p)*GWA/12):'',Math.round(o.qaf),fmt(o.qin,2),[...o.g].join('; ')]);
+  const head=['Water year','Rain (in)','Rain days','Nov-Mar days missing','Used',...M.map(m=>m.name+' (in)'),'Basin recharge (acre-ft)','Runoff incl. Clark Springs (acre-ft)','Recorded runoff (acre-ft)','Clark Springs (acre-ft)','Runoff incl. Clark Springs (in over 5,956-acre basin)','Gauges'];
+  const rows=Y.map(o=>[o.wy,fmt(o.p,2),o.n,o.miss,o.use?'Yes':'No',...M.map(m=>o.use?fmt(rech(m,o.p),2):''),o.use?Math.round(rech(M[0],o.p)*GWA/12):'',Math.round(o.qaf),Math.round(o.qrec),Math.round(o.div),fmt(o.qin,2),[...o.g].join('; ')]);
   const c=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v;
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['# Ravens Corner recharge by water year. Sources: USGS Water Data API, King County RAV_WS, CoCoRaHS, NOAA NCEI (Landsburg fill, scaled x 0.79). Downloaded '+new Date().toLocaleString(),head.map(c).join(','),...rows.map(r=>r.map(c).join(','))].join('\r\n')],{type:'text/csv'}));
   a.download='ravens-corner-recharge-by-water-year.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)});
