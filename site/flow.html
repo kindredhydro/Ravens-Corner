@@ -152,6 +152,9 @@ function preset(p){
 }
 preset('wy');
 $('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(b){preset(b.dataset.p);$('f').requestSubmit()}});
+// flow.html?start=YYYY-MM-DD&end=YYYY-MM-DD (used by the storm links) loads that window straight away
+{const q=new URLSearchParams(location.search),qs=q.get('start'),qe=q.get('end'),ok=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'');
+ if(ok(qs)&&ok(qe)){$('kind').value='daily';$('start').value=qs;$('end').value=qe;setTimeout(()=>{$('f').requestSubmit();$('f').scrollIntoView()},0)}}
 
 function status(msg,err){$('status').textContent=msg;$('status').className=err?'err':''}
 
