@@ -100,8 +100,8 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
   <div id="sc2"></div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
-  <h2>Extra peak flow per inch of storm rain, by threshold</h2>
-  <p class="note">The slope of the straight-line fit of peak flow against storm rain (the "extra cfs of peak flow per inch of storm rain" above), recalculated for every threshold of rain before the storm, using the window chosen above. Blue is storms after the threshold, orange is storms before. A group needs at least 3 storms for a fit. The vertical line is the threshold chosen above.</p>
+  <h2>Rise in flow per inch of storm rain against rain before the storm</h2>
+  <p class="note">One dot per storm of at least the minimum storm size: the peak daily flow minus the flow on the day before the storm began, divided by the storm rain, against the rain before the storm (the window chosen above). Larger markers are bigger storms; colours match the charts above, and the dashed line is the threshold.</p>
   <div id="sc3"></div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
@@ -150,8 +150,8 @@ const clip=()=>{D=S.through?Dall.filter(x=>x.d<=S.through):Dall};
 const pack=()=>{const P=par(),g=groups(P),sm=s=>({storms:s.n,above_high_flow:s.hits,highest_peak_cfs:s.max,median_peak_cfs:s.med,slope_cfs_per_in:s.f?s.f.m:null,intercept_cfs:s.f?s.f.b:null,r:s.r});
   return{calculated:new Date().toISOString(),data:{first:D.length?D[0].d:null,through:D.length?D[D.length-1].d:null,flow_days:D.filter(x=>x.q!=null).length,rain_days:D.filter(x=>x.p!=null).length},
     summary:{after_threshold:sm(g.sa),before_threshold:sm(g.sb)},
-    storms:ev.map(e=>({start:e.start,end:e.d,rain_in:e.p,rain_before_in:e.ant,rain_days_missing_before:e.miss,peak_cfs:e.q,peak_date:e.qd,group:e.ant>=P.thr?'After':'Before'}))}};
-const unpack=r=>(r&&Array.isArray(r.storms)?r.storms:[]).map(s=>({start:s.start,d:s.end,p:+s.rain_in,ant:+s.rain_before_in,miss:+s.rain_days_missing_before,q:+s.peak_cfs,qd:s.peak_date}));
+    storms:ev.map(e=>({start:e.start,end:e.d,rain_in:e.p,rain_before_in:e.ant,rain_days_missing_before:e.miss,peak_cfs:e.q,peak_date:e.qd,flow_before_cfs:e.q0,group:e.ant>=P.thr?'After':'Before'}))}};
+const unpack=r=>(r&&Array.isArray(r.storms)?r.storms:[]).map(s=>({start:s.start,d:s.end,p:+s.rain_in,ant:+s.rain_before_in,miss:+s.rain_days_missing_before,q:+s.peak_cfs,qd:s.peak_date,q0:s.flow_before_cfs==null?null:+s.flow_before_cfs}));
 function setStatus(extra){
   const st=$('status');st.className='';
   st.innerHTML=esc(extra||loadMsg)+(S.through?` This project uses data through ${esc(S.through)}, as saved. <button type="button" class="lnk" id="latest">Use the latest data</button>`:'');
@@ -175,7 +175,7 @@ function compute(P){
   D.forEach((x,i)=>{const p=pw[i];if(p==null||p<minp)return;for(let k=-3;k<=3;k++){const q=pw[i+k];if(k&&q!=null&&(q>p||(q===p&&k<0)))return}
     const m=+x.d.slice(5,7);if(wet&&![11,12,1,2,3].includes(m))return;
     let q=null,qd=null;for(let k=-1;k<=2;k++){const y=D[i+k];if(y&&y.q!=null&&(q==null||y.q>q)){q=y.q;qd=y.d}}if(q==null)return;
-    const s0=i-W+1;out.push({d:x.d,start:D[Math.max(0,s0)].d,p,ant:before[Math.max(0,s0)],miss:missB[Math.max(0,s0)],q,qd})});
+    const s0=i-W+1,pb=D[s0-1];out.push({d:x.d,start:D[Math.max(0,s0)].d,p,ant:before[Math.max(0,s0)],miss:missB[Math.max(0,s0)],q,qd,q0:pb&&pb.q!=null?pb.q:null})});
   return out;
 }
 function groups(P){
@@ -197,16 +197,13 @@ function figs(P,T){
       marker:{color:i?T.BELOW:T.ABOVE,size:g.map(e=>6+e.p*4),line:{color:T.edge,width:1.5}},customdata:g.map(e=>[e.start,e.d,e.p,e.qd]),
       hovertemplate:'Storm %{customdata[0]} to %{customdata[1]}<br>%{customdata[2]:.2f} in of rain<br>Peak %{y:.1f} cfs on %{customdata[3]}<br>%{x:.1f} in of '+AL+' before<extra></extra>'})),
     layout:lay(T,(AN==='wy'?'Water-year rain':`Rain in the previous ${AN} days`)+' before the storm (in)','Peak daily flow incl. Clark Springs (cfs)',{shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:hq,y1:hq,line:{color:T.ink,width:1.5,dash:'dash'}},{type:'line',yref:'paper',y0:0,y1:1,x0:thr,x1:thr,line:{color:T.mute,width:1.5}}]})};
-  // sweep the threshold: slope of peak flow on storm rain, after vs before
-  const amax=Math.max(...ev.map(e=>e.ant),1),step=amax>40?1:amax>15?0.5:0.25,TH=[],SA=[],SB=[],NA=[],NB=[];
-  for(let t=0;t<=amax+1e-9;t+=step){const a=ev.filter(e=>e.ant>=t),b=ev.filter(e=>e.ant<t);
-    const fa=a.length>=3?fit(a.map(e=>e.p),a.map(e=>e.q)):null,fb=b.length>=3?fit(b.map(e=>e.p),b.map(e=>e.q)):null;
-    TH.push(+t.toFixed(2));SA.push(fa?fa.m:null);SB.push(fb?fb.m:null);NA.push(a.length);NB.push(b.length)}
-  const sw=(y,n,name,col)=>({x:TH,y,customdata:n,type:'scatter',mode:'lines+markers',name,line:{color:col,width:2.5},marker:{color:col,size:5},connectgaps:false,
-    hovertemplate:`Threshold %{x} in<br>${name}: %{y:.1f} cfs per inch (%{customdata} storms)<extra></extra>`});
-  const f3={data:[sw(SA,NA,'After the threshold',T.ABOVE),sw(SB,NB,'Before the threshold',T.BELOW)],
-    layout:lay(T,(AN==='wy'?'Water-year rain':`Rain in the previous ${AN} days`)+' before the storm, threshold (in)','Extra peak flow per inch of storm rain (cfs/in)',
-      {shapes:[{type:'line',yref:'paper',y0:0,y1:1,x0:thr,x1:thr,line:{color:T.ink,width:1.5,dash:'dash'}}],
+  // one dot per storm: rise in flow (peak minus the flow the day before the storm began) per inch of storm rain, against the rain before the storm
+  const E3=ev.filter(e=>e.q0!=null&&e.p>0);
+  const f3={data:[{x:E3.map(e=>e.ant),y:E3.map(e=>(e.q-e.q0)/e.p),type:'scatter',mode:'markers',name:'Storms',
+      marker:{color:E3.map(e=>e.ant>=thr?T.ABOVE:T.BELOW),size:E3.map(e=>6+e.p*4),line:{color:T.edge,width:1.5}},customdata:E3.map(e=>[e.start,e.d,e.p,e.q0,e.q,e.qd]),
+      hovertemplate:'Storm %{customdata[0]} to %{customdata[1]}<br>%{customdata[2]:.2f} in of rain<br>Flow %{customdata[3]:.1f} cfs before, peak %{customdata[4]:.1f} cfs on %{customdata[5]}<br>Rise %{y:.1f} cfs per inch<br>%{x:.1f} in of '+AL+' before<extra></extra>'}],
+    layout:lay(T,(AN==='wy'?'Water-year rain':`Rain in the previous ${AN} days`)+' before the storm (in)','Rise in flow per inch of storm rain (cfs/in)',
+      {showlegend:false,shapes:[{type:'line',yref:'paper',y0:0,y1:1,x0:thr,x1:thr,line:{color:T.ink,width:1.5,dash:'dash'}}],
        annotations:[{yref:'paper',y:1,x:thr,xanchor:'left',yanchor:'top',showarrow:false,text:' '+thr+' in',font:{color:T.ink,size:12}}]})};
   return[f1,f2,f3];
 }
@@ -272,7 +269,7 @@ $('preport').onclick=async()=>{
 <table style="margin-top:16px"><tr><th></th><th class="n">After ${esc(P.thr)} in</th><th class="n">Before ${esc(P.thr)} in</th></tr>${sumRows}</table>
 <h2>Storm rain against peak flow</h2>${imgs[0]?`<img class="fig" src="${imgs[0]}" alt="Storm rain against peak flow">`:'<p class="note">The chart could not be drawn.</p>'}<p class="note">Blue storms came after the rain before the storm had passed the threshold; orange storms came before. The lines are straight-line fits for each group. The dashed line is the high-flow level.</p>
 <h2>Rain before the storm against peak flow</h2>${imgs[1]?`<img class="fig" src="${imgs[1]}" alt="Rain before the storm against peak flow">`:'<p class="note">The chart could not be drawn.</p>'}<p class="note">Larger markers are bigger storms. The vertical line is the threshold.</p>
-<h2>Extra peak flow per inch of storm rain, by threshold</h2>${imgs[2]?`<img class="fig" src="${imgs[2]}" alt="Extra peak flow per inch of storm rain, by threshold">`:'<p class="note">The chart could not be drawn.</p>'}<p class="note">Slope of peak flow against storm rain for storms after (blue) and before (orange) each threshold of rain before the storm; at least 3 storms per group. The vertical line is the threshold chosen.</p>
+<h2>Rise in flow per inch of storm rain against rain before the storm</h2>${imgs[2]?`<img class="fig" src="${imgs[2]}" alt="Rise in flow per inch of storm rain against rain before the storm">`:'<p class="note">The chart could not be drawn.</p>'}<p class="note">One dot per storm: peak daily flow minus the flow the day before the storm began, per inch of storm rain. Larger markers are bigger storms; the dashed line is the threshold.</p>
 <h2>Storms <small>(${ev.length}, largest peak first)</small></h2><table class="st"><tr>${stormHead(P).map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${stormRows(P).map(r=>'<tr>'+r.map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('')}</table>
 <div class="kf">Prepared with the Ravens Corner rainfall and flow analysis · kindredhydro.com</div></body></html>`;
     download(slug(S.name)+'-summary.html',html,'text/html');toast('Saved '+slug(S.name)+'-summary.html');
