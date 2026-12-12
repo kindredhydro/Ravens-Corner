@@ -62,7 +62,7 @@ th:first-child,td:first-child{text-align:left}
 details{margin-top:10px}
 summary{cursor:pointer;color:var(--lime);font-size:14px}
 </style>
-<style>#sc1,#sc2{width:100%;height:clamp(380px,55vh,560px)}.seg{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}.seg button{width:auto;min-height:36px;padding:4px 12px;background:var(--panel);color:var(--ink);border-color:var(--line);font-size:14px}.seg button[aria-pressed=true]{background:var(--hd);color:#fff;border-color:var(--hd)}</style>
+<style>#sc1,#sc2,#sc3{width:100%;height:clamp(380px,55vh,560px)}.seg{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}.seg button{width:auto;min-height:36px;padding:4px 12px;background:var(--panel);color:var(--ink);border-color:var(--line);font-size:14px}.seg button[aria-pressed=true]{background:var(--hd);color:#fff;border-color:var(--hd)}</style>
 <style>.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px 16px;margin-top:18px;align-items:end}.ctl label{display:block;font-size:13px;color:var(--lime);margin-bottom:4px}.ctl .chk{display:flex;gap:8px;align-items:center;color:#fff;font-size:14px}.ctl .chk input{width:auto;min-height:auto}</style>
 <style>.proj{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;justify-content:space-between;margin:0 0 18px;padding-bottom:14px;border-bottom:1px solid rgba(230,245,200,.25)}.proj .pn{flex:1 1 260px;max-width:460px}.proj .pn label{margin:0}#pname{background:transparent;border:0;border-bottom:1px dashed #6fa79c;border-radius:0;color:#fff;min-height:38px;padding:4px 0;font-size:18px}#pname::placeholder{color:#a9cbc3}.ptools{display:flex;flex-wrap:wrap;gap:8px}.ptools button{width:auto;min-height:38px;padding:4px 14px;background:transparent;color:var(--lime);border-color:var(--lime);border-radius:0;text-transform:uppercase;letter-spacing:.08em;font-size:12px;font-weight:600}.ptools button:hover{background:var(--lime);color:var(--hd)}.ptools button:disabled{opacity:.6;cursor:progress}#status .lnk{width:auto;min-height:auto;padding:0;border:0;background:none;color:var(--lime);text-decoration:underline;font-size:inherit;font-weight:600}#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#14201d;color:#fff;padding:10px 16px;border-radius:6px;opacity:0;pointer-events:none;transition:.2s;z-index:10;font-size:14px;max-width:90vw;box-shadow:0 4px 16px rgba(0,0,0,.25)}#toast.on{opacity:1;transform:translate(-50%,0)}</style>
 </head>
@@ -98,6 +98,11 @@ summary{cursor:pointer;color:var(--lime);font-size:14px}
   <h2>Rain before the storm against peak flow</h2>
   <p class="note">Larger markers are bigger storms. The vertical line is the threshold.</p>
   <div id="sc2"></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Extra peak flow per inch of storm rain, by threshold</h2>
+  <p class="note">The slope of the straight-line fit of peak flow against storm rain (the "extra cfs of peak flow per inch of storm rain" above), recalculated for every threshold of rain before the storm, using the window chosen above. Blue is storms after the threshold, orange is storms before. A group needs at least 3 storms for a fit. The vertical line is the threshold chosen above.</p>
+  <div id="sc3"></div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>Storms</h2>
@@ -192,7 +197,18 @@ function figs(P,T){
       marker:{color:i?T.BELOW:T.ABOVE,size:g.map(e=>6+e.p*4),line:{color:T.edge,width:1.5}},customdata:g.map(e=>[e.start,e.d,e.p,e.qd]),
       hovertemplate:'Storm %{customdata[0]} to %{customdata[1]}<br>%{customdata[2]:.2f} in of rain<br>Peak %{y:.1f} cfs on %{customdata[3]}<br>%{x:.1f} in of '+AL+' before<extra></extra>'})),
     layout:lay(T,(AN==='wy'?'Water-year rain':`Rain in the previous ${AN} days`)+' before the storm (in)','Peak daily flow incl. Clark Springs (cfs)',{shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:hq,y1:hq,line:{color:T.ink,width:1.5,dash:'dash'}},{type:'line',yref:'paper',y0:0,y1:1,x0:thr,x1:thr,line:{color:T.mute,width:1.5}}]})};
-  return[f1,f2];
+  // sweep the threshold: slope of peak flow on storm rain, after vs before
+  const amax=Math.max(...ev.map(e=>e.ant),1),step=amax>40?1:amax>15?0.5:0.25,TH=[],SA=[],SB=[],NA=[],NB=[];
+  for(let t=0;t<=amax+1e-9;t+=step){const a=ev.filter(e=>e.ant>=t),b=ev.filter(e=>e.ant<t);
+    const fa=a.length>=3?fit(a.map(e=>e.p),a.map(e=>e.q)):null,fb=b.length>=3?fit(b.map(e=>e.p),b.map(e=>e.q)):null;
+    TH.push(+t.toFixed(2));SA.push(fa?fa.m:null);SB.push(fb?fb.m:null);NA.push(a.length);NB.push(b.length)}
+  const sw=(y,n,name,col)=>({x:TH,y,customdata:n,type:'scatter',mode:'lines+markers',name,line:{color:col,width:2.5},marker:{color:col,size:5},connectgaps:false,
+    hovertemplate:`Threshold %{x} in<br>${name}: %{y:.1f} cfs per inch (%{customdata} storms)<extra></extra>`});
+  const f3={data:[sw(SA,NA,'After the threshold',T.ABOVE),sw(SB,NB,'Before the threshold',T.BELOW)],
+    layout:lay(T,(AN==='wy'?'Water-year rain':`Rain in the previous ${AN} days`)+' before the storm, threshold (in)','Extra peak flow per inch of storm rain (cfs/in)',
+      {shapes:[{type:'line',yref:'paper',y0:0,y1:1,x0:thr,x1:thr,line:{color:T.ink,width:1.5,dash:'dash'}}],
+       annotations:[{yref:'paper',y:1,x:thr,xanchor:'left',yanchor:'top',showarrow:false,text:' '+thr+' in',font:{color:T.ink,size:12}}]})};
+  return[f1,f2,f3];
 }
 const keyFigs=P=>{const {AL,thr,hq}=P,{sa,sb}=groups(P);return[
   [`${sa.hits} of ${sa.n}`,`Storms above ${hq} cfs after ${thr} in of ${AL}`],
@@ -204,8 +220,8 @@ const stormRows=P=>ev.slice().sort((a,b)=>b.q-a.q).map(e=>[`${e.start} to ${e.d}
 function render(){
   const P=par();
   $('figs').innerHTML=keyFigs(P).map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
-  const [f1,f2]=figs(P,T0);
-  Plotly.react('sc1',f1.data,f1.layout,cfg);Plotly.react('sc2',f2.data,f2.layout,cfg);
+  const [f1,f2,f3]=figs(P,T0);
+  Plotly.react('sc1',f1.data,f1.layout,cfg);Plotly.react('sc2',f2.data,f2.layout,cfg);Plotly.react('sc3',f3.data,f3.layout,cfg);
   $('tbl').innerHTML='<tr>'+stormHead(P).map(h=>`<th>${esc(h)}</th>`).join('')+'</tr>'+stormRows(P).map(r=>'<tr>'+r.map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('');
 }
 function analyse(){ev=compute(par());S.results=pack();store();render()}
@@ -256,6 +272,7 @@ $('preport').onclick=async()=>{
 <table style="margin-top:16px"><tr><th></th><th class="n">After ${esc(P.thr)} in</th><th class="n">Before ${esc(P.thr)} in</th></tr>${sumRows}</table>
 <h2>Storm rain against peak flow</h2>${imgs[0]?`<img class="fig" src="${imgs[0]}" alt="Storm rain against peak flow">`:'<p class="note">The chart could not be drawn.</p>'}<p class="note">Blue storms came after the rain before the storm had passed the threshold; orange storms came before. The lines are straight-line fits for each group. The dashed line is the high-flow level.</p>
 <h2>Rain before the storm against peak flow</h2>${imgs[1]?`<img class="fig" src="${imgs[1]}" alt="Rain before the storm against peak flow">`:'<p class="note">The chart could not be drawn.</p>'}<p class="note">Larger markers are bigger storms. The vertical line is the threshold.</p>
+<h2>Extra peak flow per inch of storm rain, by threshold</h2>${imgs[2]?`<img class="fig" src="${imgs[2]}" alt="Extra peak flow per inch of storm rain, by threshold">`:'<p class="note">The chart could not be drawn.</p>'}<p class="note">Slope of peak flow against storm rain for storms after (blue) and before (orange) each threshold of rain before the storm; at least 3 storms per group. The vertical line is the threshold chosen.</p>
 <h2>Storms <small>(${ev.length}, largest peak first)</small></h2><table class="st"><tr>${stormHead(P).map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${stormRows(P).map(r=>'<tr>'+r.map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('')}</table>
 <div class="kf">Prepared with the Ravens Corner rainfall and flow analysis · kindredhydro.com</div></body></html>`;
     download(slug(S.name)+'-summary.html',html,'text/html');toast('Saved '+slug(S.name)+'-summary.html');
