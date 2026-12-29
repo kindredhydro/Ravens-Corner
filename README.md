@@ -29,7 +29,8 @@ number works.
   starts in WY 2004 and has long gaps, mostly 2021 to 2025.
 * Days when none of the four project rain gauges reported (815 days since October 2003) are filled from NOAA
   Landsburg (USC00454486, 2.5 mi away) scaled by 0.791, or Auburn 8.2 SE (CoCoRaHS WA-KG-70) x 0.987 and
-  Palmer 3 ESE x 0.552 when Landsburg has no reading (`site/rainfill.js`). Each scale is the ratio of USGS
+  Palmer 3 ESE x 0.552 when Landsburg has no reading (`site/rainfill.js`). WA-KG-70 is read about 7 AM,
+  so each reading counts for the day before. Each scale is the ratio of USGS
   12118400 rain to that gauge on shared days, WY2004 to WY2016; the USGS gauge reads lower relative to
   Landsburg from WY2017 on.
 * Values USGS has not yet approved are flagged *Provisional* in the downloads.
